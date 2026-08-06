@@ -147,10 +147,11 @@ python scripts/evaluate.py \
   --data-root data_raw/compmo \
   --split test \
   --allow-test \
+  --tolerances 0 1 3 5 10 \
   --device cuda
 ```
 
-Primary event metrics are precision, recall, F1, AP, count error, and localization MAE at predefined temporal tolerances. TA-HRM-ACT additionally reports mean high cycles and the fraction of sequences assigned to every depth.
+Primary event metrics are precision, recall, F1, AP, count error, and localization MAE at predefined temporal tolerances. `F1@0` denotes exact-frame boundary matching. TA-HRM-ACT additionally reports mean high cycles and the fraction of sequences assigned to every depth.
 
 ## Reproducibility
 

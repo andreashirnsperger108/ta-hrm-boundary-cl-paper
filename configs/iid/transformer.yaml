@@ -53,4 +53,4 @@ loss:
 decoder:
   threshold: 0.45
   min_distance_frames: 30
-  tolerances_frames: [1, 3, 5, 10]
+  tolerances_frames: [0, 1, 3, 5, 10]

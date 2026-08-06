@@ -33,6 +33,13 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--threshold", type=float, default=None)
     parser.add_argument("--min-distance", type=int, default=None)
+    parser.add_argument(
+        "--tolerances",
+        type=int,
+        nargs="+",
+        default=None,
+        help="Frame tolerances to report; overrides the checkpoint configuration.",
+    )
     parser.add_argument("--device", default=None)
     return parser.parse_args()
 
@@ -41,6 +48,11 @@ def main() -> None:
     args = parse_args()
     if args.split == "test" and not args.allow_test:
         raise SystemExit("Refusing to open test.txt without explicit --allow-test.")
+    tolerances = tuple(args.tolerances or ())
+    invalid_tolerances = any(value < 0 for value in tolerances)
+    duplicate_tolerances = len(set(tolerances)) != len(tolerances)
+    if tolerances and (invalid_tolerances or duplicate_tolerances):
+        raise ValueError("--tolerances must contain unique non-negative integers.")
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
     raw = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     config = raw["config"]
@@ -49,6 +61,8 @@ def main() -> None:
     data = config["data"]
     training = config["training"]
     decoder = dict(config["decoder"])
+    if not tolerances:
+        tolerances = tuple(decoder["tolerances_frames"])
     calibration_path = args.calibration
     if calibration_path is None:
         candidate = args.checkpoint.resolve().parent.parent / "decoder_calibration.json"
@@ -85,7 +99,7 @@ def main() -> None:
         min_distance=(
             args.min_distance if args.min_distance is not None else decoder["min_distance_frames"]
         ),
-        tolerances=tuple(decoder["tolerances_frames"]),
+        tolerances=tolerances,
     )
     result = {
         "split": args.split,
@@ -97,6 +111,7 @@ def main() -> None:
             if args.min_distance is not None
             else decoder["min_distance_frames"]
         ),
+        "tolerances_frames": list(tolerances),
         "metrics": metrics,
     }
     print(json.dumps(result, indent=2))
