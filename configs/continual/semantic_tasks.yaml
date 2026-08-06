@@ -1,0 +1,147 @@
+schema_version: 2
+taxonomy_version: "2.2"
+setting: task_incremental
+dataset: CompMo
+task_id_available: true
+task_unit: boundary_centered_window
+sequence_disjoint_across_tasks: true
+boundary_label_rule: semantic family of the action starting after the boundary
+ambiguous_caption_policy: exclude
+pattern_language:
+  token_prefix_suffix: "*"
+  bounded_gap_token: "..."
+  max_gap_tokens: 4
+
+task_order:
+  - locomotion_navigation
+  - posture_balance
+  - object_interaction
+  - sports_gesture_exercise
+
+tasks:
+  locomotion_navigation:
+    description: Boundary before an unambiguous locomotion or navigation action.
+  posture_balance:
+    description: Boundary before an unambiguous posture, level, or balance action.
+  object_interaction:
+    description: Boundary before an unambiguous object or daily-activity interaction.
+  sports_gesture_exercise:
+    description: Boundary before an unambiguous sport, gesture, or exercise action.
+
+# A trailing * denotes a deterministic token prefix. Captions matching more than one
+# family are excluded from task allocation and reported in the audit.
+keywords:
+  locomotion_navigation:
+    - walk*
+    - run*
+    - jog*
+    - sprint*
+    - stroll*
+    - march*
+    - crawl*
+    - step*
+    - sidestep*
+    - side step*
+    - shuffle*
+    - sneak*
+    - climb*
+    - ascend*
+    - descend*
+    - stumble*
+    - catwalk*
+    - mov* ... forward
+    - mov* ... backward
+    - mov* ... left
+    - mov* ... right
+  posture_balance:
+    - sit*
+    - stand*
+    - kneel*
+    - crouch*
+    - squat*
+    - bend*
+    - bow
+    - bows
+    - bowed
+    - bowing
+    - lean*
+    - balance*
+    - fall*
+    - lay*
+    - lie*
+    - lying
+    - seated
+    - get* ... up
+    - get* ... down
+    - all four*
+    - rise*
+  object_interaction:
+    - pick* ... up
+    - grab*
+    - carry*
+    - put* ... object*
+    - put* ... something
+    - put* ... item*
+    - place* ... object*
+    - place* ... something
+    - place* ... item*
+    - open*
+    - close*
+    - wipe*
+    - clean*
+    - vacuum*
+    - pour*
+    - drink*
+    - eat*
+    - stir*
+    - shovel*
+    - play* ... guitar
+    - play* ... violin
+    - take* ... off
+  sports_gesture_exercise:
+    - jump*
+    - hop*
+    - kick*
+    - punch*
+    - box*
+    - wave*
+    - clap*
+    - danc*
+    - throw*
+    - catch*
+    - swing*
+    - swim*
+    - golf*
+    - tennis
+    - basketball
+    - karate
+    - yoga
+    - push up*
+    - pushup*
+    - cartwheel*
+    - cart wheel*
+    - jumping jack*
+    - sit up*
+    - handstand*
+    - forward roll*
+    - spin*
+    - twirl*
+    - jig*
+    - pitch*
+    - leap*
+    - fight*
+    - skip* ... rope
+    - exercise*
+    - stretch*
+    - rais* ... arm*
+    - rais* ... hand*
+    - shrug*
+
+# Task-specific exclusions suppress known lexical false positives while retaining
+# multi-action captions as ambiguous whenever two positive families still match.
+exclusions:
+  locomotion_navigation: []
+  posture_balance:
+    - sit up*
+  object_interaction: []
+  sports_gesture_exercise: []

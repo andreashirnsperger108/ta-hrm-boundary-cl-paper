@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the associated thesis or paper."
+title: "TA-HRM Boundary Detection and Continual Learning"
+type: software
+authors:
+  - family-names: Hirnsperger
+    given-names: Andreas
+version: 0.1.0
+date-released: 2026-08-06
+license: MIT

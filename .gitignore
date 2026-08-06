@@ -1,0 +1,33 @@
+# Local development environments
+.idea/
+.vscode/
+.venv/
+venv/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Datasets, checkpoints, and experiment outputs
+data/
+data_raw/
+data_processed/
+outputs/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.tar.gz
+*.zip
+
+# Local logs and secrets
+*.log
+.env
+.env.*
+!.env.example

@@ -1,0 +1,59 @@
+# Fixed-depth TA-HRM trained with Wang-style sequential deep supervision.
+seed: 42
+
+data:
+  fps: 20
+  num_joints: 22
+  max_train_samples: 5000
+  max_val_samples: 625
+  crop_frames: 512
+  heatmap_sigma_frames: 2.0
+  num_workers: 0
+  pin_memory: false
+
+model:
+  name: ta_hrm
+  d_model: 192
+  nhead: 6
+  ff_dim: 768
+  dropout: 0.1
+  temporal_kernels: [3, 9, 21]
+  attention_window: 256
+  slow_stride: 16
+  high_cycles: 3
+  low_steps: 2
+  use_velocity: true
+  use_acceleration: true
+  use_bones: false
+  root_relative: true
+
+training:
+  mode: boundary
+  deep_supervision: wang_sequential
+  epochs: 20
+  batch_size: 4
+  val_batch_size: 4
+  gradient_accumulation: 1
+  learning_rate: 0.0002
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  gradient_clip: 0.25
+  amp: true
+  early_stopping_patience: 5
+  checkpoint_tolerance_frames: 5
+  log_interval_batches: 25
+  checkpoint_interval_batches: 64
+  gradient_diagnostics_interval_batches: 128
+  host_memory_cleanup_interval_batches: 16
+  max_batches_per_process: 512
+
+loss:
+  focal_alpha: 0.5
+  focal_gamma: 2.0
+  boundary_weight: 1.0
+  act_q_weight: 0.0
+
+decoder:
+  threshold: 0.45
+  min_distance_frames: 30
+  tolerances_frames: [1, 3, 5, 10]
