@@ -13,6 +13,17 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CHUNK_COMPLETE_EXIT_CODE = 75
 
 
+def config_for_resume(recovery: Path) -> Path:
+    """Return the immutable run configuration stored beside a recovery checkpoint."""
+
+    run_config = recovery.resolve().parent.parent / "config.json"
+    if not run_config.is_file():
+        raise FileNotFoundError(
+            f"Run configuration not found for recovery checkpoint: {run_config}"
+        )
+    return run_config
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, required=True)
@@ -35,6 +46,7 @@ def main() -> None:
 
     train_script = PROJECT_ROOT / "scripts" / "train.py"
     resume = args.resume
+    config = args.config if resume is None else config_for_resume(resume)
     run_name = args.run_name or datetime.now().strftime("experiment_%Y%m%d_%H%M%S")
     restart = 0
     while True:
@@ -44,7 +56,7 @@ def main() -> None:
             "-u",
             str(train_script),
             "--config",
-            str(args.config),
+            str(config),
             "--data-root",
             str(args.data_root),
             "--max-batches-per-process",
@@ -70,6 +82,7 @@ def main() -> None:
             if not candidate.is_file():
                 raise RuntimeError("Training requested a restart but recovery.pt is missing.")
             resume = candidate
+            config = config_for_resume(resume)
         print(f"training_process_restart={restart} recovery={resume}", flush=True)
 
 
