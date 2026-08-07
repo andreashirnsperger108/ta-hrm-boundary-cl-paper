@@ -117,7 +117,12 @@ class LockedTestProtocolTests(unittest.TestCase):
                 "policy": "quality",
                 "role": "primary",
                 "seed": 42,
-                "metrics": {"f1@5": 0.8, "tp@5": 8},
+                "metrics": {
+                    "f1@5": 0.8,
+                    "tp@5": 8,
+                    "fraction_1_cycles": 0.75,
+                    "fraction_2_cycles": 0.25,
+                },
                 "timing": {"sequences_per_second": 10.0},
             },
             {
@@ -125,7 +130,11 @@ class LockedTestProtocolTests(unittest.TestCase):
                 "policy": "quality",
                 "role": "primary",
                 "seed": 123,
-                "metrics": {"f1@5": 1.0, "tp@5": 10},
+                "metrics": {
+                    "f1@5": 1.0,
+                    "tp@5": 10,
+                    "fraction_1_cycles": 1.0,
+                },
                 "timing": {"sequences_per_second": 14.0},
             },
         ]
@@ -138,6 +147,10 @@ class LockedTestProtocolTests(unittest.TestCase):
         self.assertEqual(
             aggregate["metrics"]["timing_sequences_per_second"]["mean"],
             12.0,
+        )
+        self.assertEqual(
+            aggregate["metrics"]["fraction_2_cycles"]["mean"],
+            0.125,
         )
 
 

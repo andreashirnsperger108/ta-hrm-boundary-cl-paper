@@ -315,9 +315,23 @@ def aggregate_results(results: list[dict]) -> dict:
     """Aggregate numeric metrics as mean and sample standard deviation over seeds."""
 
     groups: dict[tuple[str, str, str], list[dict]] = {}
+    family_max_depth: dict[str, int] = {}
     for result in results:
         key = (result["family"], result["policy"], result["role"])
         groups.setdefault(key, []).append(result)
+        metrics = result["metrics"]
+        observed_depths = [
+            int(metric.removeprefix("fraction_").removesuffix("_cycles"))
+            for metric in metrics
+            if metric.startswith("fraction_") and metric.endswith("_cycles")
+        ]
+        if "mean_high_cycles" in metrics:
+            observed_depths.append(math.ceil(float(metrics["mean_high_cycles"])))
+        if observed_depths:
+            family_max_depth[result["family"]] = max(
+                family_max_depth.get(result["family"], 0),
+                *observed_depths,
+            )
     aggregate: dict[str, dict] = {}
     for (family, policy, role), rows in sorted(groups.items()):
         combined_rows = [
@@ -330,14 +344,21 @@ def aggregate_results(results: list[dict]) -> dict:
             }
             for row in rows
         ]
-        metric_keys = sorted(
-            set.intersection(
-                *(set(row) for row in combined_rows)
-            )
-        )
+        shared_keys = set.intersection(*(set(row) for row in combined_rows))
+        # A missing depth fraction means that no sequence selected this depth.
+        # Preserve that zero instead of silently dropping the metric from the
+        # cross-seed summary.
+        fraction_keys = {
+            f"fraction_{depth}_cycles"
+            for depth in range(1, family_max_depth.get(family, 0) + 1)
+        }
+        metric_keys = sorted(shared_keys | fraction_keys)
         metrics = {}
         for key in metric_keys:
-            values = [row[key] for row in combined_rows]
+            values = [
+                row.get(key, 0.0) if key in fraction_keys else row[key]
+                for row in combined_rows
+            ]
             if not all(isinstance(value, (int, float)) for value in values):
                 continue
             metrics[key] = {

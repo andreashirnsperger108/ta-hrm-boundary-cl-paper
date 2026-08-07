@@ -183,6 +183,28 @@ saves per-sequence predictions, per-run metrics and timing, provenance, and
 cross-seed JSON/CSV summaries. An interrupted evaluation can be continued by
 adding `--resume`; completed jobs are not repeated.
 
+For model-only compute measurements, profile the same validation batch and
+tensor length for every checkpoint. ACT policies must pass their locked halting
+threshold explicitly:
+
+```bash
+python scripts/profile_compute.py \
+  --checkpoint outputs/iid/<run>/checkpoints/best.pt \
+  --data-root data_raw/compmo \
+  --output outputs/compute/<profile>.json \
+  --batch-size 4 \
+  --frames 512 \
+  --warmup 50 \
+  --iterations 200 \
+  --act-halt-threshold 0.65 \
+  --policy-name best_quality \
+  --device cuda
+```
+
+Omit `--act-halt-threshold` for Fixed TA-HRM and Transformer checkpoints. The
+profile records checkpoint hash, Git revision, GPU, input sequence IDs, valid
+lengths, latency, throughput, peak memory, FLOPs, and mean high cycles.
+
 ## Reproducibility
 
 - Store the exact Git commit, configuration, task manifest, seed, and calibrated decoder with every result.
