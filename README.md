@@ -158,6 +158,31 @@ python scripts/evaluate.py \
 
 Primary event metrics are precision, recall, F1, AP, count error, and localization MAE at predefined temporal tolerances. `F1@0` denotes exact-frame boundary matching. TA-HRM-ACT additionally reports mean high cycles and the fraction of sequences assigned to every depth.
 
+### Locked final IID test
+
+After model selection, the final protocol is frozen in
+`configs/evaluation/iid_test_locked.yaml`. It records every selected checkpoint,
+its SHA-256 digest, its validation calibration and digest, the seed-specific
+decoder policy, the ACT quality and compute policies, the test-split digest, and
+the complete metric set. Commit the lock before opening the held-out split.
+
+Run the complete three-model, three-seed evaluation with one command:
+
+```bash
+python scripts/evaluate_locked_test.py \
+  --lock-config configs/evaluation/iid_test_locked.yaml \
+  --data-root data_raw/compmo \
+  --output-dir outputs/final_test/iid_final_test_v1 \
+  --device cuda \
+  --allow-test
+```
+
+The runner rejects modified tracked code, an uncommitted lock, mismatched
+checkpoint or calibration hashes, a changed test split, and the wrong GPU. It
+saves per-sequence predictions, per-run metrics and timing, provenance, and
+cross-seed JSON/CSV summaries. An interrupted evaluation can be continued by
+adding `--resume`; completed jobs are not repeated.
+
 ## Reproducibility
 
 - Store the exact Git commit, configuration, task manifest, seed, and calibrated decoder with every result.

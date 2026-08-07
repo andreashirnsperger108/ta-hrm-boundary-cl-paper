@@ -156,6 +156,7 @@ def initialize_run_provenance(
     project_root: str | Path,
     launch_config: str | Path | None,
     resumed: bool,
+    log_name: str = "training.log",
 ) -> None:
     """Start terminal logging and capture immutable run metadata once."""
 
@@ -164,7 +165,9 @@ def initialize_run_provenance(
     config_path = None if launch_config is None else Path(launch_config)
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    log_handle = (run_dir / "training.log").open(
+    if Path(log_name).name != log_name:
+        raise ValueError("log_name must be a file name without directory components.")
+    log_handle = (run_dir / log_name).open(
         "a", encoding="utf-8", buffering=1
     )
     original_stdout = sys.stdout
