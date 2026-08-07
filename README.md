@@ -26,6 +26,7 @@ scripts/
   train_continual.py       Naive Task-IL training from random initialization
   run_seeds.py             Reproducible multi-seed IID launcher
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
+  aggregate_compute.py     Cross-seed compute summaries and relative savings
 src/ta_hrm/
   data/                    Features, labels, datasets, and deterministic sampling
   models/                  TA-HRM, TA-HRM-ACT, and Transformer
@@ -204,6 +205,19 @@ python scripts/profile_compute.py \
 Omit `--act-halt-threshold` for Fixed TA-HRM and Transformer checkpoints. The
 profile records checkpoint hash, Git revision, GPU, input sequence IDs, valid
 lengths, latency, throughput, peak memory, FLOPs, and mean high cycles.
+
+Aggregate the locked profiles after all seeds and ACT policies have completed:
+
+```bash
+python scripts/aggregate_compute.py \
+  --input-dir outputs/compute/<compute_run>
+```
+
+The command first verifies identical Git revision, GPU, input batch, tensor
+length, warm-up, and iteration count across profiles. It then writes
+`aggregate.json` and `aggregate.csv` containing cross-seed means, sample
+standard deviations, per-seed provenance, and relative compute changes against
+Fixed TA-HRM.
 
 ## Reproducibility
 
