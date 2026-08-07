@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import sys
 from pathlib import Path
 
@@ -24,6 +25,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=PROJECT_ROOT / "configs" / "continual" / "semantic_tasks.yaml",
     )
+    parser.add_argument("--protocol-config", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--train-per-task", type=int, default=None)
     parser.add_argument("--val-per-task", type=int, default=None)
@@ -32,9 +34,45 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def main() -> None:
     args = parse_args()
-    definition = load_yaml(args.definition)
+    protocol = None
+    definition_path = args.definition.resolve()
+    train_per_task = args.train_per_task
+    val_per_task = args.val_per_task
+    manifest_seed = args.seed
+    if args.protocol_config is not None:
+        protocol_path = args.protocol_config.resolve()
+        protocol = load_yaml(protocol_path)
+        definition_spec = protocol["task_definition"]
+        locked_definition = (PROJECT_ROOT / definition_spec["path"]).resolve()
+        if definition_path != locked_definition:
+            raise ValueError(
+                f"Protocol requires task definition {locked_definition}, got {definition_path}."
+            )
+        if file_sha256(definition_path) != definition_spec["sha256"]:
+            raise ValueError("Task definition SHA-256 does not match the protocol.")
+        manifest_spec = protocol["manifest"]
+        expected_train = int(manifest_spec["train_per_task"])
+        expected_val = int(manifest_spec["val_per_task"])
+        expected_seed = int(manifest_spec["seed"])
+        if train_per_task is not None and train_per_task != expected_train:
+            raise ValueError("--train-per-task does not match the locked protocol.")
+        if val_per_task is not None and val_per_task != expected_val:
+            raise ValueError("--val-per-task does not match the locked protocol.")
+        if manifest_seed != expected_seed:
+            raise ValueError("--seed does not match the locked manifest seed.")
+        train_per_task, val_per_task = expected_train, expected_val
+
+    definition = load_yaml(definition_path)
     task_order = [str(task) for task in definition["task_order"]]
     if tuple(task_order) != TASK_ORDER:
         raise ValueError(f"Expected task order {TASK_ORDER}, got {tuple(task_order)}.")
@@ -57,8 +95,8 @@ def main() -> None:
     train_tasks, train_audit = build_boundary_task_split(
         args.data_root,
         "train",
-        samples_per_task=args.train_per_task,
-        seed=args.seed,
+        samples_per_task=train_per_task,
+        seed=manifest_seed,
         keywords=keywords,
         exclusions=exclusions,
         caption_audit_top_k=args.caption_audit_top_k,
@@ -66,8 +104,8 @@ def main() -> None:
     val_tasks, val_audit = build_boundary_task_split(
         args.data_root,
         "val",
-        samples_per_task=args.val_per_task,
-        seed=args.seed,
+        samples_per_task=val_per_task,
+        seed=manifest_seed,
         keywords=keywords,
         exclusions=exclusions,
         caption_audit_top_k=args.caption_audit_top_k,
@@ -93,7 +131,7 @@ def main() -> None:
         "setting": "task_incremental",
         "dataset": definition.get("dataset", "CompMo"),
         "task_id_available": True,
-        "seed": args.seed,
+        "seed": manifest_seed,
         "taxonomy_version": definition["taxonomy_version"],
         "task_unit": "boundary_centered_window",
         "sequence_disjoint_across_tasks": True,
@@ -109,12 +147,23 @@ def main() -> None:
             for task in task_order
         },
     }
+    if protocol is not None:
+        manifest["protocol"] = {
+            "protocol_id": protocol["protocol_id"],
+            "protocol_kind": protocol["protocol_kind"],
+            "protocol_sha256": file_sha256(args.protocol_config.resolve()),
+            "task_definition_sha256": file_sha256(definition_path),
+            "train_per_task": train_per_task,
+            "val_per_task": val_per_task,
+        }
     audit = {
         "schema_version": 2,
         "manifest": str(args.output),
         "train": train_audit,
         "val": val_audit,
     }
+    if protocol is not None:
+        audit["protocol"] = manifest["protocol"]
     audit_path = args.output.with_name(f"{args.output.stem}.audit.json")
     write_json(args.output, manifest)
     write_json(audit_path, audit)

@@ -15,7 +15,7 @@ All models predict one boundary logit for every valid transition between consecu
 ```text
 configs/
   iid/                     Reference configurations for the three models
-  continual/               Semantic Task-IL taxonomy and manifest example
+  continual/               Task taxonomy plus locked main and smoke protocols
 scripts/
   prepare_compmo.py        Download and verify CompMo
   prepare_continual_tasks.py  Build sequence-disjoint task manifests
@@ -118,15 +118,16 @@ python scripts/run_seeds.py \
 
 ## Task-incremental experiments
 
-Create the four sequence-disjoint semantic boundary tasks:
+Create the four sequence-disjoint semantic boundary tasks for the locked main
+protocol. The manifest seed controls task allocation and remains fixed at 42;
+the model seed is supplied separately during training.
 
 ```bash
 python scripts/prepare_continual_tasks.py \
+  --protocol-config configs/continual/task_il_main.yaml \
   --definition configs/continual/semantic_tasks.yaml \
   --data-root data_raw/compmo \
-  --output outputs/manifests/task_manifest_seed42.json \
-  --train-per-task 5000 \
-  --val-per-task 625 \
+  --output outputs/manifests/task_il_main_v1.json \
   --seed 42
 ```
 
@@ -135,13 +136,38 @@ Run naive Task-IL from random initialization:
 ```bash
 python scripts/train_continual.py \
   --config configs/iid/ta_hrm.yaml \
-  --task-manifest outputs/manifests/<manifest>.json \
+  --protocol-config configs/continual/task_il_main.yaml \
+  --task-manifest outputs/manifests/task_il_main_v1.json \
   --data-root data_raw/compmo \
   --output-dir outputs/continual \
+  --seed 42 \
   --device cuda
 ```
 
 Use `configs/iid/ta_hrm_act.yaml` or `configs/iid/transformer.yaml` to select the other model. The runner performs task-local validation and early stopping, restores the best checkpoint for each task, evaluates the complete task matrix after every stage, and reports final average F1, average forgetting, backward transfer, and forward transfer. No replay, regularization, adapters, or distillation are applied in the primary comparison.
+
+TA-HRM-ACT is evaluated after every task with both locked policies: the primary
+`best_quality` policy and the secondary `compute_efficient` policy. Their
+continual-learning matrices and summaries remain separate.
+
+The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
+an interrupted run with the same protocol, model config, manifest, and seed:
+
+```bash
+python scripts/train_continual.py \
+  --config configs/iid/ta_hrm.yaml \
+  --protocol-config configs/continual/task_il_main.yaml \
+  --task-manifest outputs/manifests/task_il_main_v1.json \
+  --data-root data_raw/compmo \
+  --seed 42 \
+  --resume outputs/continual/<run>/checkpoints/recovery.pt \
+  --device cuda
+```
+
+Before the main experiments, generate a separate development manifest with
+`configs/continual/task_il_smoke.yaml` and run one seed. This smoke protocol is
+explicitly marked as development-only and uses 100/25 instances and one epoch
+per task; its results must not be mixed with the main experiment.
 
 ## Evaluation protocol
 

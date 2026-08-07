@@ -1,0 +1,78 @@
+protocol_id: compmo_task_il_smoke_v1
+protocol_kind: smoke_test
+status: development_only
+dataset: CompMo
+setting: task_incremental
+strategy: naive_sequential
+initialization: random
+task_id_available: true
+test_split_locked: true
+continual_mitigation:
+  replay: false
+  adapters: false
+  distillation: false
+  regularization: false
+
+task_definition:
+  path: configs/continual/semantic_tasks.yaml
+  sha256: 290ea8e10ab345bf510a2da28bdcc6d2ad4cbd32f583bb9137d57c974c58a9f5
+  taxonomy_version: "2.2"
+  task_order:
+    - locomotion_navigation
+    - posture_balance
+    - object_interaction
+    - sports_gesture_exercise
+
+manifest:
+  seed: 42
+  train_per_task: 100
+  val_per_task: 25
+  sequence_disjoint_across_tasks: true
+  task_unit: boundary_centered_window
+
+models:
+  ta_hrm:
+    config: configs/iid/ta_hrm.yaml
+    sha256: 1e8a7eac597efded823169c464d4fc55001e4e17e2164c20617e5b05e8ebc79c
+  ta_hrm_act:
+    config: configs/iid/ta_hrm_act.yaml
+    sha256: 79fe2e793e24e27879ff43bc27124264d2bdd4b91d06d58c172c88852ff859a1
+    training_stages: [backbone, q_head]
+  transition_transformer:
+    config: configs/iid/transformer.yaml
+    sha256: d9b4084cf1b836acbe1fb431ce6c267904799f8511abe6fa1c5c7c2afe209b17
+
+seeds: [42]
+
+training:
+  epochs_per_task: 1
+  q_epochs_per_task: 1
+  batch_size: 4
+  val_batch_size: 4
+  gradient_accumulation: 1
+  early_stopping_patience: 1
+  checkpoint_tolerance_frames: 5
+  warmup_ratio: 0.05
+  checkpoint_interval_batches: 16
+
+evaluation:
+  split: validation
+  decoder_threshold: 0.45
+  min_distance_frames: 30
+  tolerances_frames: [0, 1, 3, 5, 10]
+  primary_tolerance_frames: 5
+  policies:
+    ta_hrm:
+      - name: validation_selected
+    ta_hrm_act:
+      - name: best_quality
+        act_halt_threshold: 0.55
+      - name: compute_efficient
+        act_halt_threshold: 0.05
+    transition_transformer:
+      - name: validation_selected
+  metrics:
+    - final_average_f1
+    - average_forgetting_f1
+    - backward_transfer_f1
+    - forward_transfer_f1
