@@ -24,6 +24,7 @@ from ta_hrm.training.checkpoints import load_checkpoint, save_checkpoint, write_
 from ta_hrm.training.engine import evaluate, train_epoch, train_epoch_wang
 from ta_hrm.training.losses import loss_config_from_dict
 from ta_hrm.utils.config import load_yaml, seed_everything
+from ta_hrm.utils.provenance import initialize_run_provenance
 
 
 def parse_args() -> argparse.Namespace:
@@ -224,6 +225,12 @@ def main() -> None:
     write_json(output_dir / "config.json", config)
     write_json(output_dir / "task_manifest.json", manifest)
     write_json(output_dir / "initialization.json", {"mode": "random_initialization"})
+    initialize_run_provenance(
+        output_dir,
+        project_root=PROJECT_ROOT,
+        launch_config=args.config,
+        resumed=False,
+    )
 
     training, decoder = config["training"], config["decoder"]
     epochs = int(args.epochs_per_task or training["epochs"])

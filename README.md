@@ -87,7 +87,12 @@ python scripts/train_chunked.py \
   --device cuda
 ```
 
-Each run saves its effective configuration, recovery and best checkpoints, epoch history, gradient diagnostics, decoder sweep, and selected validation decoder. Run at least three predefined seeds for reported results; do not tune on the test split.
+Each run saves its effective and launch configurations, append-only training log,
+Git revision, hardware and Python environment, recovery and best checkpoints,
+epoch history, gradient diagnostics, decoder sweep, and selected validation
+decoder. Metadata capture is performed inside the Python training entry points and
+is therefore independent of the surrounding shell command. Run at least three
+predefined seeds for reported results; do not tune on the test split.
 
 For TA-HRM-ACT, jointly sweep the halting policy and decoder after Q-head training:
 

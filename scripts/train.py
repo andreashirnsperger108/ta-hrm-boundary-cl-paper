@@ -38,6 +38,7 @@ from ta_hrm.training.engine import (
 )
 from ta_hrm.training.losses import loss_config_from_dict
 from ta_hrm.utils.config import load_yaml, seed_everything
+from ta_hrm.utils.provenance import initialize_run_provenance
 
 CHUNK_COMPLETE_EXIT_CODE = 75
 
@@ -192,6 +193,15 @@ def main() -> None:
         if resume_path.parent.name != "checkpoints":
             raise ValueError("--resume must point to a file inside a checkpoints directory.")
         output_dir = resume_path.parent.parent
+
+    # Every child process appends to the same run log. Immutable runtime metadata
+    # are captured by the process that creates the run and preserved on resume.
+    initialize_run_provenance(
+        output_dir,
+        project_root=PROJECT_ROOT,
+        launch_config=None if args.resume is not None else args.config,
+        resumed=args.resume is not None,
+    )
 
     data = config["data"]
     training = config["training"]
