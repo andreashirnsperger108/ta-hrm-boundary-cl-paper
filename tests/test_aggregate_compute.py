@@ -72,6 +72,32 @@ class AggregateComputeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frames"):
             MODULE.validate_conditions(profiles)
 
+    def test_accepts_cl_policy_names_and_enforces_input_digest(self):
+        profiles = []
+        definitions = (
+            ("ta_hrm", "validation_calibrated", 10.0, 400.0, 30.0, 3.0),
+            ("ta_hrm_act", "best_quality", 8.0, 500.0, 20.0, 2.0),
+            ("ta_hrm_act", "compute_efficient", 5.0, 800.0, 10.0, 1.0),
+            ("transition_transformer", "validation_calibrated", 4.0, 1000.0, 12.0, None),
+        )
+        for model, policy, latency, throughput, flops, cycles in definitions:
+            for seed in (42, 123, 456):
+                profile = self.make_profile(
+                    model, policy, seed, latency, throughput, flops, cycles
+                )
+                profile["crop_starts"] = [10, 20, 30, 40]
+                profile["input_batch_sha256"] = "same-input"
+                profiles.append(profile)
+
+        aggregate = MODULE.aggregate_profiles(profiles)
+        self.assertEqual(aggregate["source_profile_count"], 12)
+        self.assertEqual(
+            aggregate["measurement_conditions"]["input_batch_sha256"], "same-input"
+        )
+        profiles[-1]["input_batch_sha256"] = "different-input"
+        with self.assertRaisesRegex(ValueError, "input_batch_sha256"):
+            MODULE.validate_conditions(profiles)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,11 +32,18 @@ CONDITION_KEYS = (
     "measured_iterations",
 )
 
+OPTIONAL_CONDITION_KEYS = (
+    "crop_starts",
+    "input_batch_sha256",
+)
+
 GROUP_NAMES = {
     ("ta_hrm", "validation_selected"): "fixed_ta_hrm",
+    ("ta_hrm", "validation_calibrated"): "fixed_ta_hrm",
     ("ta_hrm_act", "best_quality"): "act_best_quality",
     ("ta_hrm_act", "compute_efficient"): "act_compute_efficient",
     ("transition_transformer", "validation_selected"): "transformer",
+    ("transition_transformer", "validation_calibrated"): "transformer",
 }
 
 
@@ -65,9 +72,24 @@ def load_profiles(input_dir: Path) -> list[dict[str, Any]]:
 
 
 def validate_conditions(profiles: list[dict[str, Any]]) -> dict[str, Any]:
-    reference = {key: profiles[0][key] for key in CONDITION_KEYS}
+    optional_presence = {
+        key: [key in profile for profile in profiles] for key in OPTIONAL_CONDITION_KEYS
+    }
+    inconsistent_optional = [
+        key for key, presence in optional_presence.items() if any(presence) and not all(presence)
+    ]
+    if inconsistent_optional:
+        raise ValueError(
+            "Optional measurement conditions are present only in some profiles: "
+            + ", ".join(inconsistent_optional)
+        )
+    active_optional = tuple(
+        key for key, presence in optional_presence.items() if all(presence)
+    )
+    active_keys = (*CONDITION_KEYS, *active_optional)
+    reference = {key: profiles[0][key] for key in active_keys}
     for profile in profiles[1:]:
-        changed = [key for key in CONDITION_KEYS if profile[key] != reference[key]]
+        changed = [key for key in active_keys if profile[key] != reference[key]]
         if changed:
             raise ValueError(
                 f"{profile['source_file']} uses different measurement conditions: "
@@ -96,7 +118,7 @@ def aggregate_profiles(profiles: list[dict[str, Any]]) -> dict[str, Any]:
         grouped[GROUP_NAMES[key]].append(profile)
 
     groups: dict[str, Any] = {}
-    for name in GROUP_NAMES.values():
+    for name in dict.fromkeys(GROUP_NAMES.values()):
         members = sorted(grouped.get(name, []), key=lambda item: int(item["seed"]))
         if not members:
             raise ValueError(f"Missing compute group: {name}")

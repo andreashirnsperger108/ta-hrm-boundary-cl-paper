@@ -16,7 +16,7 @@ All models predict one boundary logit for every valid transition between consecu
 configs/
   iid/                     Reference configurations for the three models
   continual/               Task taxonomy plus locked main and smoke protocols
-  evaluation/              Versioned IID/CL test and CL validation-calibration locks
+  evaluation/              Versioned IID/CL test, calibration, and compute locks
 scripts/
   prepare_compmo.py        Download and verify CompMo
   prepare_continual_tasks.py  Build sequence-disjoint task manifests
@@ -30,6 +30,7 @@ scripts/
   evaluate_continual_test_locked.py  One-time locked CL test trajectories
   run_seeds.py             Reproducible multi-seed IID launcher
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
+  profile_continual_compute_locked.py  Locked 12-profile CL compute launcher
   aggregate_compute.py     Cross-seed compute summaries and relative savings
 src/ta_hrm/
   data/                    Features, labels, datasets, and deterministic sampling
@@ -356,6 +357,24 @@ length, warm-up, and iteration count across profiles. It then writes
 `aggregate.json` and `aggregate.csv` containing cross-seed means, sample
 standard deviations, per-seed provenance, and relative compute changes against
 Fixed TA-HRM.
+
+The completed continual-learning experiment uses the same controlled workload.
+Its locked orchestrator resolves all nine final Stage-4 checkpoints and all
+twelve model/policy profiles directly from the committed validation-policy lock:
+
+```bash
+python scripts/profile_continual_compute_locked.py \
+  --protocol-config configs/evaluation/cl_compute_locked_v1.yaml \
+  --data-root data_raw/compmo
+```
+
+The runner rejects dirty tracked code, an uncommitted protocol, changed policy
+or checkpoint hashes, a non-RTX-4090 device, and any profile set that does not
+contain exactly three Fixed TA-HRM, three ACT Best Quality, three ACT
+Compute-efficient, and three Transformer measurements. It records the exact
+validation input-tensor digest and crop positions so the aggregator can enforce
+an identical batch across all twelve profiles. Add `--resume` together with the
+previous `--output-dir` to continue an interrupted run.
 
 ## Reproducibility
 

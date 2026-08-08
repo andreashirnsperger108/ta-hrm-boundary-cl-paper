@@ -67,6 +67,19 @@ def git_revision() -> str:
     return result.stdout.strip() if result.returncode == 0 else "unavailable"
 
 
+def input_batch_sha256(batch: dict) -> str:
+    """Hash the exact CPU tensors used by the controlled benchmark."""
+
+    digest = hashlib.sha256()
+    for key in ("motion", "frame_mask", "transition_mask"):
+        tensor = batch[key].detach().cpu().contiguous()
+        digest.update(key.encode("utf-8"))
+        digest.update(str(tensor.dtype).encode("ascii"))
+        digest.update(str(tuple(tensor.shape)).encode("ascii"))
+        digest.update(tensor.numpy().tobytes())
+    return digest.hexdigest()
+
+
 def main() -> None:
     args = parse_args()
     if args.warmup < 1 or args.iterations < 1:
@@ -107,6 +120,8 @@ def main() -> None:
         raise ValueError(
             f"No validation batch reaches the requested {args.frames} frames."
         )
+    batch_digest = input_batch_sha256(raw_batch)
+    crop_starts = [int(value) for value in raw_batch["crop_starts"].tolist()]
     batch = move_batch(raw_batch, device)
 
     def forward() -> dict:
@@ -155,6 +170,8 @@ def main() -> None:
         "frames": int(batch["motion"].shape[1]),
         "sequence_ids": list(batch["sequence_ids"]),
         "valid_frames": [int(value) for value in batch["lengths"].tolist()],
+        "crop_starts": crop_starts,
+        "input_batch_sha256": batch_digest,
         "parameters": sum(parameter.numel() for parameter in model.parameters()),
         "latency_ms_mean": statistics.mean(elapsed_ms),
         "latency_ms_std": statistics.pstdev(elapsed_ms),
