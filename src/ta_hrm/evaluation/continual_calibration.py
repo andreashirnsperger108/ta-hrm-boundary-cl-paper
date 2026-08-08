@@ -33,6 +33,81 @@ def _strictly_increasing(values: list[float | int]) -> bool:
     return bool(values) and all(left < right for left, right in zip(values, values[1:]))
 
 
+def macro_decoder_candidate(
+    task_metrics: dict[str, dict],
+    *,
+    threshold: float,
+    min_distance: int,
+    tolerance: int,
+) -> dict:
+    """Create an equal-task-weighted decoder candidate from task metrics."""
+
+    if not task_metrics:
+        raise ValueError("Macro calibration requires at least one task.")
+    f1_key = f"f1@{tolerance}"
+    precision_key = f"precision@{tolerance}"
+    count = len(task_metrics)
+    return {
+        "threshold": float(threshold),
+        "min_distance": int(min_distance),
+        f"macro_f1@{tolerance}": sum(
+            float(metrics[f1_key]) for metrics in task_metrics.values()
+        )
+        / count,
+        f"macro_precision@{tolerance}": sum(
+            float(metrics[precision_key]) for metrics in task_metrics.values()
+        )
+        / count,
+        "macro_mean_boundary_count_error": sum(
+            float(metrics["mean_boundary_count_error"])
+            for metrics in task_metrics.values()
+        )
+        / count,
+        "task_metrics": task_metrics,
+    }
+
+
+def select_macro_decoder(rows: list[dict], tolerance: int) -> dict:
+    """Apply the locked CL decoder selector and its ordered tie-breakers."""
+
+    if not rows:
+        raise ValueError("Decoder sweep did not produce any candidates.")
+    return max(
+        rows,
+        key=lambda row: (
+            float(row[f"macro_f1@{tolerance}"]),
+            float(row[f"macro_precision@{tolerance}"]),
+            -float(row["macro_mean_boundary_count_error"]),
+        ),
+    )
+
+
+def select_act_operating_points(
+    rows: list[dict],
+    *,
+    tolerance: int,
+    max_absolute_f1_drop: float,
+) -> tuple[dict, dict]:
+    """Select the IID-compatible quality and low-compute ACT policies."""
+
+    if not rows:
+        raise ValueError("ACT halt sweep did not produce any candidates.")
+    if max_absolute_f1_drop < 0:
+        raise ValueError("Maximum absolute F1 drop must be non-negative.")
+    f1_key = f"macro_f1@{tolerance}"
+    best_quality = max(rows, key=lambda row: float(row[f1_key]))
+    quality_floor = float(best_quality[f1_key]) - max_absolute_f1_drop
+    eligible = [row for row in rows if float(row[f1_key]) >= quality_floor]
+    compute_efficient = min(
+        eligible,
+        key=lambda row: (
+            float(row["act_mean_high_cycles"]),
+            -float(row[f1_key]),
+        ),
+    )
+    return best_quality, compute_efficient
+
+
 def validate_calibration_protocol(protocol: dict) -> list[dict]:
     """Validate the scientific decisions before any CL sweep is executed."""
 

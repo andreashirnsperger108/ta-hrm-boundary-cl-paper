@@ -25,6 +25,7 @@ scripts/
   calibrate.py             Decoder and ACT halting sweeps on validation data
   evaluate.py              Frozen validation/test evaluation with a test gate
   train_continual.py       Naive Task-IL training from random initialization
+  calibrate_continual.py   Locked macro-task CL validation sweeps
   run_seeds.py             Reproducible multi-seed IID launcher
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
   aggregate_compute.py     Cross-seed compute summaries and relative savings
@@ -175,6 +176,23 @@ Validation-calibrated matrices are the primary CL analysis. The original
 `0.45/30` matrices remain an explicitly labelled working-decoder reference.
 Cross-seed results are reported as mean plus/minus sample standard deviation for
 seeds 42, 123, and 456.
+
+After all nine training runs and their checkpoint hashes are present, run the
+locked validation sweep on the publication GPU:
+
+```bash
+python scripts/calibrate_continual.py \
+  --protocol-config configs/evaluation/cl_validation_calibration_v1.yaml \
+  --data-root data_raw/compmo \
+  --device cuda
+```
+
+The command verifies the protocol, manifest, and all 36 checkpoint hashes before
+loading data. It writes one candidate selection per model and seed plus the full
+decoder/ACT sweeps under `outputs/continual_calibration/`. It does not access the
+test split or reconstruct the final CL matrices. Selected policies must first be
+reviewed and committed in a separate lock; only then are the complete calibrated
+trajectories evaluated.
 
 The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
 an interrupted run with the same protocol, model config, manifest, and seed:
