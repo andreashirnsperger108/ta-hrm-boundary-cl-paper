@@ -190,9 +190,11 @@ python scripts/calibrate_continual.py \
 The command verifies the protocol, manifest, and all 36 checkpoint hashes before
 loading data. It writes one candidate selection per model and seed plus the full
 decoder/ACT sweeps under `outputs/continual_calibration/`. It does not access the
-test split or reconstruct the final CL matrices. Selected policies must first be
-reviewed and committed in a separate lock; only then are the complete calibrated
-trajectories evaluated.
+test split or reconstruct the final CL matrices. After review, the selected
+policies and calibration-artifact hashes are frozen in
+`configs/evaluation/cl_validation_policies_locked_v1.yaml`. Only this separate
+post-validation lock may be used to reconstruct the complete calibrated
+trajectories.
 
 The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
 an interrupted run with the same protocol, model config, manifest, and seed:

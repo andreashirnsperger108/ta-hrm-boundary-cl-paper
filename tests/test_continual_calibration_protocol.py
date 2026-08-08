@@ -6,7 +6,9 @@ from ta_hrm.evaluation.continual_calibration import (
     select_act_operating_points,
     select_macro_decoder,
     validate_calibration_protocol,
+    validate_policy_lock,
     verify_calibration_inputs,
+    verify_policy_lock_inputs,
 )
 from ta_hrm.utils.config import load_yaml
 
@@ -14,6 +16,12 @@ from ta_hrm.utils.config import load_yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROTOCOL_PATH = (
     PROJECT_ROOT / "configs" / "evaluation" / "cl_validation_calibration_v1.yaml"
+)
+POLICY_LOCK_PATH = (
+    PROJECT_ROOT
+    / "configs"
+    / "evaluation"
+    / "cl_validation_policies_locked_v1.yaml"
 )
 
 
@@ -87,6 +95,19 @@ class ContinualCalibrationProtocolTests(unittest.TestCase):
 
         self.assertEqual(quality["name"], "deep")
         self.assertEqual(compute["name"], "shallow")
+
+    def test_locked_validation_policies_cover_every_model_seed_and_trajectory(self):
+        lock = load_yaml(POLICY_LOCK_PATH)
+        models = validate_policy_lock(lock)
+
+        self.assertEqual(len(models), 9)
+        self.assertEqual(lock["matrix_application"]["apply_to_stages"], [0, 1, 2, 3, 4])
+        self.assertFalse(lock["matrix_application"]["recalibrate_per_stage"])
+        self.assertFalse(lock["matrix_application"]["recalibrate_per_task"])
+        self.assertFalse(lock["reporting"]["test_access_allowed"])
+
+    def test_locked_validation_policies_match_all_calibration_artifacts(self):
+        verify_policy_lock_inputs(PROJECT_ROOT, load_yaml(POLICY_LOCK_PATH))
 
 
 if __name__ == "__main__":

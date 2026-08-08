@@ -1,0 +1,218 @@
+# Validation-selected operating points for the completed CL main runs.
+#
+# This lock was created after the validation sweep and before reconstruction of
+# any calibrated CL trajectory. It does not authorize test-split access.
+schema_version: 1
+protocol_id: cl_validation_policies_locked_v1
+status: locked_after_validation_before_matrix_reconstruction
+test_split_locked: true
+
+source_calibration_protocol:
+  path: configs/evaluation/cl_validation_calibration_v1.yaml
+  sha256: 08203385dc8ff15f0f95c8b239308b65f2dfd2750ffea386624575f09da9d718
+
+calibration_run:
+  path: outputs/continual_calibration/cl_validation_calibration_v1_20260808_183359
+  runner_git_revision: 79488ae13b094b6889a0f81122377cb116535869
+  split: validation
+  task_weighting: equal_macro_average
+  validation_tasks: 4
+  instances_per_task: 625
+  primary_tolerance_frames: 5
+  test_accessed: false
+  artifacts:
+    input_lock.json: 310657258d6cb7171e4e522c2fc862b19e38e196f541aef883f03c013c5f17ab
+    calibration_summary.json: 7f1dc074fd68c7464c6a7f890704c9f6a23983499e7604f9a865f22d25d516b4
+    complete.json: c59085a75bf105f35f74d3ce01807e92c5d2654c2630b1ff48ff7ae5e32d02c4
+    calibration.log: 699650cee3eaa4c1de57bd370230ffcab03b90234a2d62107390e3a69d2eda69
+
+matrix_application:
+  selected_on_stage: 4
+  apply_to_stages: [0, 1, 2, 3, 4]
+  apply_to_all_tasks: true
+  recalibrate_per_stage: false
+  recalibrate_per_task: false
+  fixed_policy_across_complete_trajectory: true
+  preserve_working_decoder_results: true
+  working_decoder_reporting_label: working_decoder_0p45_distance30
+  stage_zero:
+    source: deterministic_random_initialization_reconstruction
+    verify_against_existing_working_matrix: true
+
+reporting:
+  primary_result_role: validation_calibrated_cl_analysis
+  aggregate_over_seeds: [42, 123, 456]
+  dispersion: sample_standard_deviation
+  test_access_allowed: false
+
+models:
+  - id: ta_hrm_seed42
+    family: ta_hrm
+    seed: 42
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 11b1378ec26b07e85107cd15e21110165655a7a2ee1a6b12cee350b6d6dd8e46
+    calibration_artifacts:
+      calibration.json: 3376adcadf04c18617d6af6aa3774c4197ec015068f277533d9238d09b694af4
+      selected_candidates.json: 16ca3a4268e58c4607a643445aee39e8902976f3799486f1a6489107009ee1cd
+      decoder_sweep.json: 7fd277ebda1b0dc12e244b543d7c45043f6597914e92f7c19d0f8f4f4ed55f34
+    policies:
+      - name: validation_calibrated
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9542429304931288
+
+  - id: ta_hrm_seed123
+    family: ta_hrm
+    seed: 123
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: d61112b24db9425d2716ba6706b0562f9bd64e193aa0eb3a9b2507a18a84e24c
+    calibration_artifacts:
+      calibration.json: fc15d2b955c639f1fe5c7868ab02e87281050298e15c426745c4a546dc38a117
+      selected_candidates.json: d28ade7a772c2949a007be6fcf01e1729f02049e816dc8d3504b6e99e75dc9aa
+      decoder_sweep.json: 48f3af4f8bb38f7d072e1e481e554d52c2c6300c07abf5b17c62da238e04d77c
+    policies:
+      - name: validation_calibrated
+        threshold: 0.35
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9545431757905238
+
+  - id: ta_hrm_seed456
+    family: ta_hrm
+    seed: 456
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 0ea189fa720aeed9b9fdcb24a3bfbbcb95345196117e0a0efe9879193b2868ec
+    calibration_artifacts:
+      calibration.json: 191122b2b7dba1835f2632cdec4573cd718831809fa3e431a824881805ab9a86
+      selected_candidates.json: 0eea5ad903295165561007dc0e8e1bee9549ed4147170e71b8c058cf3bf7310a
+      decoder_sweep.json: 341b206fec7224303f338c798c64a63054969f0b60253e01ecd91ad845b81560
+    policies:
+      - name: validation_calibrated
+        threshold: 0.55
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9598166460420752
+
+  - id: ta_hrm_act_seed42
+    family: ta_hrm_act
+    seed: 42
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: eb40084017318850d05903cc70f0d075fdcc1be5a00492ae6a6e21a98fb737d7
+    calibration_artifacts:
+      calibration.json: 9ec06338e731f612df45dda22cd402ee2e5845362fdef29a518231e21a96596b
+      selected_candidates.json: 958a3e829581fde68118f2fd2fc10fc7c1cbadba5481decfe1594365ed31f313
+      act_halt_sweep.json: 79562afdb6263d9d07efd40674ffb738b76ea7953578ad855f7705fd92551b6f
+      act_halt_decoder_sweeps.json: 1d0e418e21e2c03510340d75f1cce9f759c0a5ef650c85f0ad95ee00faf57f1c
+    policies:
+      - name: best_quality
+        act_halt_threshold: 0.70
+        threshold: 0.35
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9591230815648021
+        calibration_mean_high_cycles: 2.4491999745368958
+      - name: compute_efficient
+        act_halt_threshold: 0.05
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9572218688150671
+        calibration_mean_high_cycles: 1.0
+
+  - id: ta_hrm_act_seed123
+    family: ta_hrm_act
+    seed: 123
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 7c712f2018b58380f331826ea6a0d52321ab1cd6d6181a9bad1eb5da35fb451a
+    calibration_artifacts:
+      calibration.json: 1b629363e19585f1050afbf69570e3ec7963fb38f0d1a5876764d6a3c004c7a6
+      selected_candidates.json: 71a28ac9562b27ed98ab59af8556a84e6802244a2026a41c7a16a5d926d315be
+      act_halt_sweep.json: 808f2538512e7ffedda7cfd7f751dd3831e47d990bf022b14fa12184720ca1e9
+      act_halt_decoder_sweeps.json: 937cfb079bca911100b7dcacd562b0a85a4aa979d0ff3c909afb5c9d655b4b9d
+    policies:
+      - name: best_quality
+        act_halt_threshold: 0.05
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9481994962961999
+        calibration_mean_high_cycles: 1.0
+      - name: compute_efficient
+        act_halt_threshold: 0.05
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9481994962961999
+        calibration_mean_high_cycles: 1.0
+
+  - id: ta_hrm_act_seed456
+    family: ta_hrm_act
+    seed: 456
+    checkpoint:
+      path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 22ef25a36b7b7a32d0a7922dc4c852afd6b5e2c81327e13edffde678d104a010
+    calibration_artifacts:
+      calibration.json: 5d52a4d591d601033061ea274f127f10ff7788a98297a22b3c643006e894cafc
+      selected_candidates.json: 9a991ceea7255f65fd6f1bd65b547b7c869bc504eb518d0ad0c3c2cbf1993046
+      act_halt_sweep.json: 0c873c2f03d8708588d64a8eea1ed400f1cf606af3c2bf2ad6d09d5a1d4a20b5
+      act_halt_decoder_sweeps.json: 3ed3d443717635dbdbd6fb6526d8732797e357e143936c31205f8432a0a04cce
+    policies:
+      - name: best_quality
+        act_halt_threshold: 0.80
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9555848904394404
+        calibration_mean_high_cycles: 2.968400001525879
+      - name: compute_efficient
+        act_halt_threshold: 0.05
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9542380540948481
+        calibration_mean_high_cycles: 1.0
+
+  - id: transformer_seed42
+    family: transformer
+    seed: 42
+    checkpoint:
+      path: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 4199b8ce09f3ea7fa861e21f5d40a2ae5ad8e4861ab315f379142b8560ec858d
+    calibration_artifacts:
+      calibration.json: 79ecc5f433de2d7b7fe835fbebe5ff55f77fd70ce3248dfb469b4af6b2e81947
+      selected_candidates.json: 9412c83da8cebebb393d69adb786a0e3706487712035b7c828942b90b1b3d80c
+      decoder_sweep.json: 220468150357d92a454e01ca2f9b1ef2511c96ffad06ec6f6d25f96325ec356b
+    policies:
+      - name: validation_calibrated
+        threshold: 0.40
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9198315460767569
+
+  - id: transformer_seed123
+    family: transformer
+    seed: 123
+    checkpoint:
+      path: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 68b38e9c9688a216da1f8fbdf0b630b9cbebd072bb874efcb9f505e827bb5f3f
+    calibration_artifacts:
+      calibration.json: be68701a608c180db58b941100bade5368b4738b3f27b1f8efb7cbf1dd0721ce
+      selected_candidates.json: cc655a40fcecad289b80ff461be7192b7b98ffd36e8b0ce2841bb364fd93cfb8
+      decoder_sweep.json: 8176b464b67c6f98327372098decd2bd03ff12c4b01fb247efd5234fb6fe9f7a
+    policies:
+      - name: validation_calibrated
+        threshold: 0.50
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9115111255876861
+
+  - id: transformer_seed456
+    family: transformer
+    seed: 456
+    checkpoint:
+      path: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554/checkpoints/after_04_sports_gesture_exercise.pt
+      sha256: 1c8f13d760c0e404144f731697805a5c992f9512172b2fce4459424be9f4484f
+    calibration_artifacts:
+      calibration.json: 200c87c6a3c93e29ba095f9e9293121840c5ab81f84894e47f02a140dba4beec
+      selected_candidates.json: ef73313305736fc9b903f95bc93c70074a087702a365cd5009c01d9e8a5eafa5
+      decoder_sweep.json: 5831b1c8956d0b5278d3caa1e3b263d267b5d1acbb7ec519d9b370f066121de6
+    policies:
+      - name: validation_calibrated
+        threshold: 0.35
+        min_distance_frames: 30
+        calibration_macro_f1_at_5: 0.9434120663013779

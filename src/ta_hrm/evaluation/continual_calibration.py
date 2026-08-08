@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+
+import yaml
 
 
 EXPECTED_FAMILIES = {
@@ -239,3 +242,179 @@ def verify_calibration_inputs(project_root: Path, protocol: dict) -> None:
                 raise FileNotFoundError(f"Locked CL checkpoint is missing: {path}")
             if sha256_file(path) != str(specification["sha256"]):
                 raise ValueError(f"CL checkpoint SHA-256 mismatch: {path}")
+
+
+def validate_policy_lock(lock: dict) -> list[dict]:
+    """Validate the post-calibration lock before matrix reconstruction."""
+
+    _require(
+        lock,
+        (
+            "schema_version",
+            "protocol_id",
+            "status",
+            "test_split_locked",
+            "source_calibration_protocol",
+            "calibration_run",
+            "matrix_application",
+            "reporting",
+            "models",
+        ),
+        "CL validation policy lock",
+    )
+    if lock["schema_version"] != 1:
+        raise ValueError("Only CL validation policy lock schema version 1 is supported.")
+    if lock["status"] != "locked_after_validation_before_matrix_reconstruction":
+        raise ValueError("CL policies must be locked before matrix reconstruction.")
+    if lock["test_split_locked"] is not True:
+        raise ValueError("The test split must remain locked.")
+    if lock["reporting"].get("test_access_allowed") is not False:
+        raise ValueError("The policy lock cannot authorize test access.")
+
+    application = lock["matrix_application"]
+    if application.get("selected_on_stage") != 4:
+        raise ValueError("CL policies must be selected on stage 4.")
+    if application.get("apply_to_stages") != [0, 1, 2, 3, 4]:
+        raise ValueError("CL policies must cover stages 0 through 4.")
+    if application.get("apply_to_all_tasks") is not True:
+        raise ValueError("CL policies must apply to every task.")
+    if application.get("recalibrate_per_stage") is not False:
+        raise ValueError("Per-stage recalibration is prohibited.")
+    if application.get("recalibrate_per_task") is not False:
+        raise ValueError("Per-task recalibration is prohibited.")
+    if application.get("fixed_policy_across_complete_trajectory") is not True:
+        raise ValueError("Each policy must remain fixed across the CL trajectory.")
+    if application.get("stage_zero", {}).get("verify_against_existing_working_matrix") is not True:
+        raise ValueError("Stage-0 reconstruction must be verified against the working matrix.")
+
+    models = lock["models"]
+    if len(models) != 9:
+        raise ValueError("The CL policy lock requires exactly nine model-seed entries.")
+    identifiers: set[str] = set()
+    family_seeds: dict[str, set[int]] = {family: set() for family in EXPECTED_FAMILIES}
+    for model in models:
+        _require(
+            model,
+            ("id", "family", "seed", "checkpoint", "calibration_artifacts", "policies"),
+            "CL locked policy model",
+        )
+        identifier = str(model["id"])
+        if identifier in identifiers:
+            raise ValueError(f"Duplicate locked policy model id: {identifier}")
+        identifiers.add(identifier)
+        family = str(model["family"])
+        if family not in EXPECTED_FAMILIES:
+            raise ValueError(f"Unexpected locked policy family: {family}")
+        family_seeds[family].add(int(model["seed"]))
+        policies = model["policies"]
+        expected_names = (
+            ["best_quality", "compute_efficient"]
+            if family == "ta_hrm_act"
+            else ["validation_calibrated"]
+        )
+        if [policy.get("name") for policy in policies] != expected_names:
+            raise ValueError(f"Unexpected locked policies for {identifier}.")
+        for policy in policies:
+            if not 0.0 < float(policy["threshold"]) < 1.0:
+                raise ValueError(f"Invalid decoder threshold for {identifier}.")
+            if int(policy["min_distance_frames"]) <= 0:
+                raise ValueError(f"Invalid decoder distance for {identifier}.")
+            if family == "ta_hrm_act" and not 0.0 < float(
+                policy["act_halt_threshold"]
+            ) < 1.0:
+                raise ValueError(f"Invalid ACT halt threshold for {identifier}.")
+    if any(seeds != EXPECTED_SEEDS for seeds in family_seeds.values()):
+        raise ValueError(f"Every locked model family requires seeds {sorted(EXPECTED_SEEDS)}.")
+    return models
+
+
+def _read_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _verify_artifacts(root: Path, artifacts: dict[str, str]) -> None:
+    for name, digest in artifacts.items():
+        path = root / name
+        if not path.is_file():
+            raise FileNotFoundError(f"Locked calibration artifact is missing: {path}")
+        if sha256_file(path) != str(digest):
+            raise ValueError(f"Calibration artifact SHA-256 mismatch: {path}")
+
+
+def verify_policy_lock_inputs(project_root: Path, lock: dict) -> None:
+    """Verify calibration artifacts and selected policies against their sweeps."""
+
+    models = validate_policy_lock(lock)
+    source_spec = lock["source_calibration_protocol"]
+    source_path = project_root / source_spec["path"]
+    if sha256_file(source_path) != str(source_spec["sha256"]):
+        raise ValueError("Source CL calibration protocol SHA-256 mismatch.")
+    source_protocol = yaml.safe_load(source_path.read_text(encoding="utf-8"))
+    verify_calibration_inputs(project_root, source_protocol)
+
+    run_spec = lock["calibration_run"]
+    run_dir = project_root / run_spec["path"]
+    _verify_artifacts(run_dir, run_spec["artifacts"])
+    complete = _read_json(run_dir / "complete.json")
+    if complete.get("status") != "validation_sweep_complete":
+        raise ValueError("Locked CL validation sweep is not complete.")
+    if complete.get("test_accessed") is not False:
+        raise ValueError("Locked CL validation sweep accessed the test split.")
+    summary = _read_json(run_dir / "calibration_summary.json")
+    if summary.get("runner_git_revision") != run_spec["runner_git_revision"]:
+        raise ValueError("Calibration runner Git revision mismatch.")
+    if summary.get("protocol_sha256") != source_spec["sha256"]:
+        raise ValueError("Calibration summary protocol SHA-256 mismatch.")
+
+    for model in models:
+        identifier = str(model["id"])
+        checkpoint = model["checkpoint"]
+        checkpoint_path = project_root / checkpoint["path"]
+        if sha256_file(checkpoint_path) != str(checkpoint["sha256"]):
+            raise ValueError(f"Locked stage-4 checkpoint mismatch for {identifier}.")
+        model_dir = run_dir / identifier
+        _verify_artifacts(model_dir, model["calibration_artifacts"])
+        calibration = _read_json(model_dir / "calibration.json")
+        selected = _read_json(model_dir / "selected_candidates.json")
+        if summary["models"].get(identifier) != calibration:
+            raise ValueError(f"Calibration summary mismatch for {identifier}.")
+
+        if model["family"] == "ta_hrm_act":
+            halt_rows = _read_json(model_dir / "act_halt_sweep.json")
+            quality, compute = select_act_operating_points(
+                halt_rows,
+                tolerance=5,
+                max_absolute_f1_drop=0.01,
+            )
+            if selected != {"best_quality": quality, "compute_efficient": compute}:
+                raise ValueError(f"ACT sweep selection mismatch for {identifier}.")
+        else:
+            rows = _read_json(model_dir / "decoder_sweep.json")
+            if selected != select_macro_decoder(rows, 5):
+                raise ValueError(f"Decoder sweep selection mismatch for {identifier}.")
+
+        for policy in model["policies"]:
+            candidate = (
+                selected[policy["name"]]
+                if model["family"] == "ta_hrm_act"
+                else selected
+            )
+            comparisons = {
+                "threshold": candidate["threshold"],
+                "min_distance_frames": candidate["min_distance"],
+                "calibration_macro_f1_at_5": candidate["macro_f1@5"],
+            }
+            if model["family"] == "ta_hrm_act":
+                comparisons.update(
+                    {
+                        "act_halt_threshold": candidate["act_halt_threshold"],
+                        "calibration_mean_high_cycles": candidate[
+                            "act_mean_high_cycles"
+                        ],
+                    }
+                )
+            for key, expected in comparisons.items():
+                if float(policy[key]) != float(expected):
+                    raise ValueError(
+                        f"Locked value {key} does not match {identifier}/{policy['name']}."
+                    )
