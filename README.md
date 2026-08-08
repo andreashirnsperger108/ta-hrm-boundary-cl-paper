@@ -16,6 +16,7 @@ All models predict one boundary logit for every valid transition between consecu
 configs/
   iid/                     Reference configurations for the three models
   continual/               Task taxonomy plus locked main and smoke protocols
+  evaluation/              Versioned IID test and CL validation-calibration locks
 scripts/
   prepare_compmo.py        Download and verify CompMo
   prepare_continual_tasks.py  Build sequence-disjoint task manifests
@@ -144,11 +145,36 @@ python scripts/train_continual.py \
   --device cuda
 ```
 
-Use `configs/iid/ta_hrm_act.yaml` or `configs/iid/transformer.yaml` to select the other model. The runner performs task-local validation and early stopping, restores the best checkpoint for each task, evaluates the complete task matrix after every stage, and reports final average F1, average forgetting, backward transfer, and forward transfer. No replay, regularization, adapters, or distillation are applied in the primary comparison.
+Use `configs/iid/ta_hrm_act.yaml` or `configs/iid/transformer.yaml` to select the other model. The runner performs task-local validation and early stopping, restores the best checkpoint for each task, and evaluates the complete task matrix after every stage with the working decoder (`threshold = 0.45`, `minimum distance = 30` frames). These raw matrices provide checkpoint-selection and pre-calibration reference results; they are not the final validation-calibrated CL analysis. No replay, regularization, adapters, or distillation are applied in the primary comparison.
 
-TA-HRM-ACT is evaluated after every task with both locked policies: the primary
-`best_quality` policy and the secondary `compute_efficient` policy. Their
-continual-learning matrices and summaries remain separate.
+TA-HRM-ACT is evaluated during training with working halt thresholds of `0.55`
+and `0.05`; the raw artifacts retain the policy labels `best_quality` and
+`compute_efficient`. Final ACT operating points are selected by the separate
+validation-calibration protocol below. Quality and compute-efficient matrices
+and summaries remain separate throughout reporting.
+
+### Locked CL validation calibration
+
+The completed main runs are calibrated under
+`configs/evaluation/cl_validation_calibration_v1.yaml`. This lock preserves the
+original training protocol and working-decoder artifacts while fixing the nine
+model-seed runs and all 36 after-task checkpoints by SHA-256 before any sweep is
+performed. The test split remains closed.
+
+For each model and seed, one operating point is selected on the four equally
+weighted validation tasks at the final (`after_04`) checkpoint. The selected
+decoder is then held constant across stages 0--4 and all four tasks when the CL
+matrix is reconstructed; per-stage and per-task recalibration are prohibited.
+Fixed TA-HRM and Transformer sweep decoder thresholds `0.20--0.90` in steps of
+`0.05` and minimum distances `5/10/15/20/30`. TA-HRM-ACT additionally sweeps
+halt thresholds `0.05--0.95` in steps of `0.05`, recalibrating the decoder for
+each halt value. Its compute-efficient policy permits at most `0.01` absolute
+F1@5 loss from the validation-best quality policy.
+
+Validation-calibrated matrices are the primary CL analysis. The original
+`0.45/30` matrices remain an explicitly labelled working-decoder reference.
+Cross-seed results are reported as mean plus/minus sample standard deviation for
+seeds 42, 123, and 456.
 
 The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
 an interrupted run with the same protocol, model config, manifest, and seed:

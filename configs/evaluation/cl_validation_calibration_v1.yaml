@@ -1,0 +1,193 @@
+# Post-training validation calibration for the completed CL main runs.
+#
+# This file does not replace configs/continual/task_il_main.yaml. The source
+# protocol and its artifacts remain immutable. Values 0.45/30 below describe
+# the working decoder used for checkpoint selection and pre-calibration
+# reporting; they are not the final validation-calibrated operating points.
+schema_version: 1
+protocol_id: cl_validation_calibration_v1
+status: locked_before_validation_calibration
+dataset: CompMo
+setting: task_incremental
+test_split_locked: true
+
+source_training_protocol:
+  path: configs/continual/task_il_main.yaml
+  sha256: bd2c6b002fecb53165a78ddaa5f7d8e347b3e3a3363d8fbae370ed08866c7df4
+  git_revision: 655ef75e1645acf6e6d54043d0364b77fabcc546
+  task_manifest:
+    path: outputs/manifests/task_il_main_v1_seed42.json
+    sha256: a93aeaa862d5315547c702e24b4ce606202951f6921c093c2a89b22d3e355000
+    fallback_paths:
+      - outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/task_manifest.json
+  task_definition_sha256: 290ea8e10ab345bf510a2da28bdcc6d2ad4cbd32f583bb9137d57c974c58a9f5
+
+working_evaluation:
+  role: checkpoint_selection_and_precalibration_reporting
+  decoder:
+    threshold: 0.45
+    min_distance_frames: 30
+  act_policies:
+    - name: working_quality_0p55
+      act_halt_threshold: 0.55
+    - name: working_compute_0p05
+      act_halt_threshold: 0.05
+  reporting_label: working_decoder_0p45_distance30
+  primary_final_result: false
+
+validation_calibration:
+  split: validation
+  selection_checkpoint: after_04_sports_gesture_exercise.pt
+  task_weighting: equal_macro_average
+  tasks:
+    - locomotion_navigation
+    - posture_balance
+    - object_interaction
+    - sports_gesture_exercise
+  instances_per_task: 625
+  primary_tolerance_frames: 5
+  decoder:
+    thresholds: [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]
+    min_distances_frames: [5, 10, 15, 20, 30]
+    selection_metric: macro_average_f1_at_5
+    tie_breakers:
+      - macro_average_precision_at_5
+      - lower_macro_average_boundary_count_error
+  act:
+    halt_thresholds: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+    decoder_calibrated_for_each_halt_threshold: true
+    policies:
+      - name: best_quality
+        role: primary
+        selector: maximum_macro_average_f1_at_5
+      - name: compute_efficient
+        role: secondary
+        selector: minimum_mean_high_cycles_within_f1_drop
+        max_absolute_f1_drop: 0.01
+
+matrix_application:
+  decoder_selection_frequency: once_per_model_and_seed
+  act_policy_selection_frequency: once_per_model_and_seed
+  selected_on_stage: 4
+  apply_to_stages: [0, 1, 2, 3, 4]
+  apply_to_all_tasks: true
+  recalibrate_per_stage: false
+  recalibrate_per_task: false
+  fixed_policy_across_complete_trajectory: true
+  stage_zero:
+    source: deterministic_random_initialization_reconstruction
+    source_git_revision: 655ef75e1645acf6e6d54043d0364b77fabcc546
+    verify_against_existing_working_matrix: true
+  output_policy_names:
+    ta_hrm: validation_calibrated
+    ta_hrm_act_primary: best_quality
+    ta_hrm_act_secondary: compute_efficient
+    transition_transformer: validation_calibrated
+  preserve_original_working_matrices: true
+
+reporting:
+  aggregate_over_seeds: [42, 123, 456]
+  dispersion: sample_standard_deviation
+  pre_calibration_results_role: working_decoder_reference
+  calibrated_results_role: primary_validation_analysis
+  test_access_allowed: false
+
+models:
+  - id: ta_hrm_seed42
+    family: ta_hrm
+    expected_model_name: ta_hrm
+    seed: 42
+    run_dir: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/checkpoints/after_01_locomotion_navigation.pt, sha256: ff7a0f916067c533c953d9ba19376fa319b7d2a005e07403afa09227a3808b46}
+      2: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/checkpoints/after_02_posture_balance.pt, sha256: a43568760e37e2c5eff34772f43d47fefb55441cf0d32be92fe26f1466853d44}
+      3: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/checkpoints/after_03_object_interaction.pt, sha256: 205206f4ecd3cbbfc071621ad5a2abd85d3bd952153ad8f92a6a874103a6c33e}
+      4: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed42_20260807_140740/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 11b1378ec26b07e85107cd15e21110165655a7a2ee1a6b12cee350b6d6dd8e46}
+
+  - id: ta_hrm_seed123
+    family: ta_hrm
+    expected_model_name: ta_hrm
+    seed: 123
+    run_dir: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643/checkpoints/after_01_locomotion_navigation.pt, sha256: 8759c9200f85ac1eebac33baa3dbabcdbc1e73cff50fff17dba9283ccebaebd2}
+      2: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643/checkpoints/after_02_posture_balance.pt, sha256: 8b1860e09b502515dce9191578f7c38808c573179bd37a656d4600cab2870133}
+      3: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643/checkpoints/after_03_object_interaction.pt, sha256: 8d4124e13fd6c0d0eef450fbe18d60797a38dd1786583ef61918ac263bd7da68}
+      4: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed123_20260807_215643/checkpoints/after_04_sports_gesture_exercise.pt, sha256: d61112b24db9425d2716ba6706b0562f9bd64e193aa0eb3a9b2507a18a84e24c}
+
+  - id: ta_hrm_seed456
+    family: ta_hrm
+    expected_model_name: ta_hrm
+    seed: 456
+    run_dir: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834/checkpoints/after_01_locomotion_navigation.pt, sha256: 8b0cb7b568f568e8db84a8cd52ffe4248f792844f10f3bca1dd24912d444fc03}
+      2: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834/checkpoints/after_02_posture_balance.pt, sha256: b82d6522b308b56fe9c5b595641c5055a899a718fd9148a92bceceb3dca94450}
+      3: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834/checkpoints/after_03_object_interaction.pt, sha256: bca9ad15219d514d66b97833acf62b6628318b641a58d6b798113fd58473a17d}
+      4: {path: outputs/continual/cl_main_ta_hrm_5000_625_seed456_20260808_074834/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 0ea189fa720aeed9b9fdcb24a3bfbbcb95345196117e0a0efe9879193b2868ec}
+
+  - id: ta_hrm_act_seed42
+    family: ta_hrm_act
+    expected_model_name: ta_hrm_act
+    seed: 42
+    run_dir: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710/checkpoints/after_01_locomotion_navigation.pt, sha256: 36e69bac858e93d0f50d307825838c960df8e2c8f8a68cfcaeeecf1b5d7aa485}
+      2: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710/checkpoints/after_02_posture_balance.pt, sha256: 2a3a0d2b88e9dedb4a0b9d398b23ef9dc9a3baea72089385311e3aea08c07d6d}
+      3: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710/checkpoints/after_03_object_interaction.pt, sha256: 103647b6638617a1d88f5f0fb533cb1efcd5742af41617cb233b7e7746de91a4}
+      4: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed42_20260807_164710/checkpoints/after_04_sports_gesture_exercise.pt, sha256: eb40084017318850d05903cc70f0d075fdcc1be5a00492ae6a6e21a98fb737d7}
+
+  - id: ta_hrm_act_seed123
+    family: ta_hrm_act
+    expected_model_name: ta_hrm_act
+    seed: 123
+    run_dir: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934/checkpoints/after_01_locomotion_navigation.pt, sha256: 354186551429b050e6dfafdba31980180731315b41107193e9fe3ccf8ed77003}
+      2: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934/checkpoints/after_02_posture_balance.pt, sha256: 141d5eebc47ab49af0dcf4fceda623a036b66ee6a07dfbd12788539f99b06ff3}
+      3: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934/checkpoints/after_03_object_interaction.pt, sha256: 2d263305b893892f7b3e04e6d7e7f75a512352008ce5d24989f6fa8680e8dc22}
+      4: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed123_20260808_003934/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 7c712f2018b58380f331826ea6a0d52321ab1cd6d6181a9bad1eb5da35fb451a}
+
+  - id: ta_hrm_act_seed456
+    family: ta_hrm_act
+    expected_model_name: ta_hrm_act
+    seed: 456
+    run_dir: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019/checkpoints/after_01_locomotion_navigation.pt, sha256: a9d769d54083aa360de4dead3bd9d144b2e7aeb9cf534912435dca252b93e172}
+      2: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019/checkpoints/after_02_posture_balance.pt, sha256: bb246ec6c67b597cc6572c957b5fe2484e2da1b9ad31160b925ea42f218a9c4d}
+      3: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019/checkpoints/after_03_object_interaction.pt, sha256: 3b5f01e2a15bbaac3ffd7497974158e1bfa71935b4b034280e3772b930a5148a}
+      4: {path: outputs/continual/cl_main_ta_hrm_act_5000_625_seed456_20260808_110019/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 22ef25a36b7b7a32d0a7922dc4c852afd6b5e2c81327e13edffde678d104a010}
+
+  - id: transformer_seed42
+    family: transformer
+    expected_model_name: transition_transformer
+    seed: 42
+    run_dir: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825/checkpoints/after_01_locomotion_navigation.pt, sha256: e3eef317fe43b1b8d16212ac418ad8b8193f572738abd09a9121a8c3c52534b6}
+      2: {path: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825/checkpoints/after_02_posture_balance.pt, sha256: 253b93e6d3c8a6b20773d2cc36c0c4a6333cf44810239e2fe291f6b401f41436}
+      3: {path: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825/checkpoints/after_03_object_interaction.pt, sha256: 199464005bfc2bff2b5ebf1b79f7fda7e447d917e44f4834e750b316d3d267ef}
+      4: {path: outputs/continual/cl_main_transformer_5000_625_seed42_20260807_194825/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 4199b8ce09f3ea7fa861e21f5d40a2ae5ad8e4861ab315f379142b8560ec858d}
+
+  - id: transformer_seed123
+    family: transformer
+    expected_model_name: transition_transformer
+    seed: 123
+    run_dir: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943/checkpoints/after_01_locomotion_navigation.pt, sha256: bbbd720df2f847a074eccbce1ad5350030999b59649298987c9d9c4df343aef1}
+      2: {path: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943/checkpoints/after_02_posture_balance.pt, sha256: e94a9d07ae604b3310e72da423d6d9030e1b12e90181fab67cf084c26e7ddbad}
+      3: {path: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943/checkpoints/after_03_object_interaction.pt, sha256: e52f9f6a4249c7178ceb332a604805e363495ec2a58788e75ba2dd303c8b81a8}
+      4: {path: outputs/continual/cl_main_transformer_5000_625_seed123_20260808_041943/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 68b38e9c9688a216da1f8fbdf0b630b9cbebd072bb874efcb9f505e827bb5f3f}
+
+  - id: transformer_seed456
+    family: transformer
+    expected_model_name: transition_transformer
+    seed: 456
+    run_dir: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554
+    stage_checkpoints:
+      1: {path: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554/checkpoints/after_01_locomotion_navigation.pt, sha256: 1b9b72f09a403db3d2401878272f56389b1d9e5d231a998cacbdd98186617661}
+      2: {path: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554/checkpoints/after_02_posture_balance.pt, sha256: 8759682049dd632324bb4426f8ee9da134549ced4034a70b5087aa77459502ef}
+      3: {path: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554/checkpoints/after_03_object_interaction.pt, sha256: 9bf28568a98fe978f5bbb9cb1af8a1b89b75a41823bd6c79702cfb40ccbfe27d}
+      4: {path: outputs/continual/cl_main_transformer_5000_625_seed456_20260808_145554/checkpoints/after_04_sports_gesture_exercise.pt, sha256: 1c8f13d760c0e404144f731697805a5c992f9512172b2fce4459424be9f4484f}
