@@ -1,0 +1,45 @@
+# Locked controlled model-only compute protocol for the completed CL experiment.
+schema_version: 1
+protocol_id: cl_compute_locked_v1
+status: locked_after_cl_final_test
+dataset: CompMo
+split: validation
+
+source_policy_lock:
+  path: configs/evaluation/cl_validation_policies_locked_v1.yaml
+  sha256: d3607f545a36bc19b6e806274b9bae2dacadbb05d98e612919d94da65224ea2e
+
+checkpoint_stage: after_04_sports_gesture_exercise.pt
+expected_model_seeds: 9
+expected_profiles: 12
+expected_seeds: [42, 123, 456]
+expected_model_families: [ta_hrm, ta_hrm_act, transformer]
+
+measurement:
+  required_gpu_name: RTX 4090
+  batch_size: 4
+  frames: 512
+  warmup_iterations: 50
+  measured_iterations: 200
+  num_workers: 0
+  split_access: validation_only
+  shared_input_batch_required: true
+  record_input_batch_sha256: true
+  model_only_forward: true
+  include_data_loading: false
+  include_boundary_decoder: false
+  include_result_serialization: false
+
+reporting:
+  aggregate_over_seeds: [42, 123, 456]
+  dispersion: sample_standard_deviation
+  reference_group: fixed_ta_hrm
+  metrics:
+    - latency_ms_mean
+    - sequences_per_second
+    - profiled_flops_per_batch
+    - peak_gpu_memory_bytes
+    - mean_high_cycles
+    - parameters
+  test_split_accessed_by_compute: false
+
