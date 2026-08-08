@@ -1,0 +1,78 @@
+# Immutable continual-learning final-test protocol.
+#
+# Commit this file, its runner, and its tests before using --allow-test. The
+# test-task manifest is derived only inside the gated final run from the locked
+# test membership, taxonomy, allocation seed, and committed construction code.
+schema_version: 1
+protocol_id: cl_final_test_v1
+status: locked_after_validation_before_test_access
+dataset: CompMo
+setting: task_incremental
+
+source_locks:
+  training_protocol:
+    path: configs/continual/task_il_main.yaml
+    sha256: bd2c6b002fecb53165a78ddaa5f7d8e347b3e3a3363d8fbae370ed08866c7df4
+  calibration_protocol:
+    path: configs/evaluation/cl_validation_calibration_v1.yaml
+    sha256: 08203385dc8ff15f0f95c8b239308b65f2dfd2750ffea386624575f09da9d718
+  validation_policy_lock:
+    path: configs/evaluation/cl_validation_policies_locked_v1.yaml
+    sha256: d3607f545a36bc19b6e806274b9bae2dacadbb05d98e612919d94da65224ea2e
+  task_definition:
+    path: configs/continual/semantic_tasks.yaml
+    sha256: 290ea8e10ab345bf510a2da28bdcc6d2ad4cbd32f583bb9137d57c974c58a9f5
+
+test_split:
+  file: test.txt
+  expected_sequences: 6000
+  sha256: 622861a2a8500c59825e9b51d30eebf7a4ec17895f90650cd6f045b3d0223692
+
+test_task_construction:
+  split: test
+  task_unit: boundary_centered_window
+  allocation_seed: 42
+  use_all_eligible_sequences: true
+  samples_per_task: null
+  sequence_disjoint_across_tasks: true
+  ambiguous_caption_policy: exclude
+  task_weighting: equal_macro_average
+  timeline_annotation_file: overall_timelines.txt
+  persist_manifest_and_audit: true
+  record_timeline_annotation_sha256_on_first_gated_access: true
+
+evaluation:
+  tasks:
+    - locomotion_navigation
+    - posture_balance
+    - object_interaction
+    - sports_gesture_exercise
+  tolerances_frames: [0, 1, 3, 5, 10]
+  primary_tolerance_frames: 5
+  batch_size: 4
+  num_workers: 0
+  pin_memory: false
+  required_gpu_name: RTX 4090
+  expected_seeds: [42, 123, 456]
+  expected_model_families: [ta_hrm, ta_hrm_act, transformer]
+  expected_model_seeds: 9
+  expected_policy_trajectories: 12
+  expected_matrix_rows: 240
+  save_predictions_for_every_matrix_cell: true
+
+matrix_application:
+  apply_to_stages: [0, 1, 2, 3, 4]
+  apply_to_all_tasks: true
+  recalibrate_per_stage: false
+  recalibrate_per_task: false
+  fixed_policy_across_complete_trajectory: true
+  stage_zero_source: deterministic_random_initialization
+
+reporting:
+  primary_result_role: locked_cl_final_test
+  aggregate_over_seeds: [42, 123, 456]
+  dispersion: sample_standard_deviation
+  task_weighting: equal_macro_average
+  preserve_per_sequence_predictions: true
+  test_access_requires_explicit_gate: true
+  revise_selection_after_test: false

@@ -16,7 +16,7 @@ All models predict one boundary logit for every valid transition between consecu
 configs/
   iid/                     Reference configurations for the three models
   continual/               Task taxonomy plus locked main and smoke protocols
-  evaluation/              Versioned IID test and CL validation-calibration locks
+  evaluation/              Versioned IID/CL test and CL validation-calibration locks
 scripts/
   prepare_compmo.py        Download and verify CompMo
   prepare_continual_tasks.py  Build sequence-disjoint task manifests
@@ -27,6 +27,7 @@ scripts/
   train_continual.py       Naive Task-IL training from random initialization
   calibrate_continual.py   Locked macro-task CL validation sweeps
   evaluate_continual_locked.py  Locked calibrated validation trajectories
+  evaluate_continual_test_locked.py  One-time locked CL test trajectories
   run_seeds.py             Reproducible multi-seed IID launcher
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
   aggregate_compute.py     Cross-seed compute summaries and relative savings
@@ -213,6 +214,53 @@ locked policy without recalibration to stages 0--4 and every validation task,
 writing per-seed matrices, CL summaries, and mean plus/minus sample standard
 deviation aggregates. The command has no test-split option and records
 `test_accessed: false` in its outputs.
+
+### Locked final continual-learning test
+
+After the calibrated validation trajectories and their reports are frozen, the
+CL final-test protocol is committed as
+`configs/evaluation/cl_test_locked_v1.yaml`. It references the immutable
+training, calibration, validation-policy, and task-definition locks by SHA-256;
+therefore the 36 after-task checkpoints and all 12 model-policy trajectories
+remain exactly those selected before test access.
+
+The final test uses every held-out sequence that can be assigned unambiguously
+to one semantic task by the locked taxonomy. Source sequences remain disjoint
+across tasks, ambiguous captions are excluded, and the four task metrics are
+combined by equal macro averaging. No per-task test sample count is selected or
+tuned. The deterministic test-task manifest is created only after the explicit
+test gate is opened, then stored together with its audit and SHA-256 digest.
+
+After committing the lock, runner, tests, and documentation, verify all source
+locks and checkpoints without reading test data:
+
+```bash
+python scripts/evaluate_continual_test_locked.py \
+  --lock-config configs/evaluation/cl_test_locked_v1.yaml \
+  --data-root data_raw/compmo \
+  --preflight
+```
+
+Run the one-time final CL test on the publication RTX 4090 only after the
+preflight succeeds:
+
+```bash
+python scripts/evaluate_continual_test_locked.py \
+  --lock-config configs/evaluation/cl_test_locked_v1.yaml \
+  --data-root data_raw/compmo \
+  --output-dir outputs/final_test/cl_final_test_v1 \
+  --device cuda \
+  --allow-test
+```
+
+The runner rejects an uncommitted lock, modified tracked code, mismatched source
+locks or checkpoint hashes, a changed test split, and the wrong GPU. It
+reconstructs stages 0--4 on all four held-out semantic tasks with the unchanged
+validation-selected policies, saves predictions for every one of the 240 matrix
+cells, and writes per-seed CL summaries plus cross-seed mean and sample standard
+deviation. Add `--resume` after an interruption; a completed model trajectory is
+not repeated. Test outputs record `test_accessed: true` and may not be used to
+revise checkpoints, thresholds, halt policies, task rules, or reporting choices.
 
 The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
 an interrupted run with the same protocol, model config, manifest, and seed:
