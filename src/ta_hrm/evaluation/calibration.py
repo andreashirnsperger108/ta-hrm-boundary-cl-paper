@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import torch
 
-from ta_hrm.evaluation.metrics import EventMetricAccumulator, decode_batch
+from ta_hrm.evaluation.metrics import (
+    EventMetricAccumulator,
+    decode_batch,
+    event_average_precision,
+)
 from ta_hrm.training.engine import move_batch
 
 
@@ -62,6 +66,45 @@ def score_cached_decoder(
             ).flatten().float().tolist()
             accumulator.update(predictions, targets)
     return accumulator.compute()
+
+
+def score_cached_decoder_tolerances(
+    cached: list[dict],
+    *,
+    threshold: float,
+    min_distance: int,
+    tolerances: tuple[int, ...],
+) -> dict[str, float | int]:
+    """Score one cached decoder policy at all locked event tolerances."""
+
+    accumulator = EventMetricAccumulator(tolerances)
+    all_predictions = []
+    all_targets = []
+    for batch in cached:
+        decoded = decode_batch(
+            batch["logits"],
+            batch["offsets"],
+            batch["transition_mask"],
+            threshold=threshold,
+            min_distance=min_distance,
+        )
+        for row, predictions in enumerate(decoded):
+            targets = torch.nonzero(
+                batch["boundary_hard"][row].bool()
+                & batch["transition_mask"][row],
+                as_tuple=False,
+            ).flatten().float().tolist()
+            accumulator.update(predictions, targets)
+            all_predictions.append(predictions)
+            all_targets.append(targets)
+    metrics = accumulator.compute()
+    for tolerance in tolerances:
+        metrics[f"ap@{tolerance}"] = event_average_precision(
+            all_predictions,
+            all_targets,
+            tolerance,
+        )
+    return metrics
 
 
 def calibrate_decoder(

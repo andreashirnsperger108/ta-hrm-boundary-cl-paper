@@ -26,6 +26,7 @@ scripts/
   evaluate.py              Frozen validation/test evaluation with a test gate
   train_continual.py       Naive Task-IL training from random initialization
   calibrate_continual.py   Locked macro-task CL validation sweeps
+  evaluate_continual_locked.py  Locked calibrated validation trajectories
   run_seeds.py             Reproducible multi-seed IID launcher
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
   aggregate_compute.py     Cross-seed compute summaries and relative savings
@@ -195,6 +196,23 @@ policies and calibration-artifact hashes are frozen in
 `configs/evaluation/cl_validation_policies_locked_v1.yaml`. Only this separate
 post-validation lock may be used to reconstruct the complete calibrated
 trajectories.
+
+Reconstruct the complete validation trajectory only after the policy lock and
+evaluator are committed:
+
+```bash
+python scripts/evaluate_continual_locked.py \
+  --lock-config configs/evaluation/cl_validation_policies_locked_v1.yaml \
+  --data-root data_raw/compmo \
+  --device cuda
+```
+
+The evaluator first reproduces stage 0 and requires exact F1@5 agreement with
+the original `0.45/30` working-decoder matrix. It then applies each seed-specific
+locked policy without recalibration to stages 0--4 and every validation task,
+writing per-seed matrices, CL summaries, and mean plus/minus sample standard
+deviation aggregates. The command has no test-split option and records
+`test_accessed: false` in its outputs.
 
 The runner writes `checkpoints/recovery.pt` throughout every task stage. Resume
 an interrupted run with the same protocol, model config, manifest, and seed:
