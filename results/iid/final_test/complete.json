@@ -1,0 +1,7 @@
+{
+  "protocol_id": "iid_final_test_v1",
+  "lock_sha256": "f4cc6d29f42d6a46a19043267b7cdace28b4b84ef4158795528d0c84d73ddaae",
+  "git_revision": "c244ff898ef65249ff04b8c110e4a9735376f36e",
+  "jobs": 12,
+  "completed_at_utc": "2026-08-07T11:45:15.969751+00:00"
+}

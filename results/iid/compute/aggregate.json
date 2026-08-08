@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "source_profile_count": 12,
+  "measurement_conditions": {
+    "git_revision": "912714b3f58cffaa224a168d6bb95a4a90ded3b1",
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "batch_size": 4,
+    "frames": 512,
+    "sequence_ids": [
+      "47867",
+      "7920",
+      "33792",
+      "27146"
+    ],
+    "valid_frames": [
+      512,
+      512,
+      481,
+      512
+    ],
+    "warmup_iterations": 50,
+    "measured_iterations": 200
+  },
+  "groups": {
+    "fixed_ta_hrm": {
+      "model": "ta_hrm",
+      "policy_name": "validation_selected",
+      "seeds": [
+        42,
+        123,
+        456
+      ],
+      "metrics": {
+        "latency_ms_mean": {
+          "n": 3,
+          "mean": 11.84063810001438,
+          "sample_std": 0.2184240792775704,
+          "min": 11.649052945431322,
+          "max": 12.078488499391824
+        },
+        "sequences_per_second": {
+          "n": 3,
+          "mean": 337.89586639886903,
+          "sample_std": 6.199227151517939,
+          "min": 331.16726486111304,
+          "max": 343.37555325205835
+        },
+        "peak_gpu_memory_bytes": {
+          "n": 3,
+          "mean": 73573376.0,
+          "sample_std": 0.0,
+          "min": 73573376.0,
+          "max": 73573376.0
+        },
+        "profiled_flops_per_batch": {
+          "n": 3,
+          "mean": 23468643968.0,
+          "sample_std": 0.0,
+          "min": 23468643968.0,
+          "max": 23468643968.0
+        },
+        "mean_high_cycles": {
+          "n": 3,
+          "mean": 3.0,
+          "sample_std": 0.0,
+          "min": 3.0,
+          "max": 3.0
+        },
+        "parameters": {
+          "n": 3,
+          "mean": 1823041.0,
+          "sample_std": 0.0,
+          "min": 1823041.0,
+          "max": 1823041.0
+        }
+      },
+      "runs": [
+        {
+          "seed": 42,
+          "source_file": "ta_hrm_seed42__validation_selected.json",
+          "checkpoint_sha256": "009b80799bfe17d32554514a3cd1dd226fc5fe4ceff959710594f0fd361a1073",
+          "latency_ms_mean": 12.078488499391824,
+          "sequences_per_second": 331.16726486111304,
+          "peak_gpu_memory_bytes": 73573376,
+          "profiled_flops_per_batch": 23468643968,
+          "mean_high_cycles": 3.0,
+          "parameters": 1823041
+        },
+        {
+          "seed": 123,
+          "source_file": "ta_hrm_seed123__validation_selected.json",
+          "checkpoint_sha256": "f456d62898b97dab8beb1c54fec6076e2e3306077d60441a38080ddc4785a6a8",
+          "latency_ms_mean": 11.79437285521999,
+          "sequences_per_second": 339.1447810834357,
+          "peak_gpu_memory_bytes": 73573376,
+          "profiled_flops_per_batch": 23468643968,
+          "mean_high_cycles": 3.0,
+          "parameters": 1823041
+        },
+        {
+          "seed": 456,
+          "source_file": "ta_hrm_seed456__validation_selected.json",
+          "checkpoint_sha256": "2060252dedfb4c277cba67ac5c54d919fa6158dda66c44056be9ed9fedb5054e",
+          "latency_ms_mean": 11.649052945431322,
+          "sequences_per_second": 343.37555325205835,
+          "peak_gpu_memory_bytes": 73573376,
+          "profiled_flops_per_batch": 23468643968,
+          "mean_high_cycles": 3.0,
+          "parameters": 1823041
+        }
+      ]
+    },
+    "act_best_quality": {
+      "model": "ta_hrm_act",
+      "policy_name": "best_quality",
+      "seeds": [
+        42,
+        123,
+        456
+      ],
+      "metrics": {
+        "latency_ms_mean": {
+          "n": 3,
+          "mean": 8.777953634659449,
+          "sample_std": 2.738289042532804,
+          "min": 5.672015296295285,
+          "max": 10.843843030743301
+        },
+        "sequences_per_second": {
+          "n": 3,
+          "mean": 493.83482572907343,
+          "sample_std": 184.07362034376456,
+          "min": 368.87291605564826,
+          "max": 705.2167159373895
+        },
+        "peak_gpu_memory_bytes": {
+          "n": 3,
+          "mean": 81818965.33333333,
+          "sample_std": 9893411.470481016,
+          "min": 70427136.0,
+          "max": 88256000.0
+        },
+        "profiled_flops_per_batch": {
+          "n": 3,
+          "mean": 12679734680.0,
+          "sample_std": 3966684130.1615243,
+          "min": 8233381256.0,
+          "max": 15855297296.0
+        },
+        "mean_high_cycles": {
+          "n": 3,
+          "mean": 1.5833333333333333,
+          "sample_std": 0.5204164998665332,
+          "min": 1.0,
+          "max": 2.0
+        },
+        "parameters": {
+          "n": 3,
+          "mean": 1823427.0,
+          "sample_std": 0.0,
+          "min": 1823427.0,
+          "max": 1823427.0
+        }
+      },
+      "runs": [
+        {
+          "seed": 42,
+          "source_file": "ta_hrm_act_seed42__best_quality.json",
+          "checkpoint_sha256": "1af941fba8df9b335ee3a8f3e2cc2189fc6100359b06c383c976d280a90fb663",
+          "latency_ms_mean": 9.818002576939762,
+          "sequences_per_second": 407.4148451941827,
+          "peak_gpu_memory_bytes": 86773760,
+          "profiled_flops_per_batch": 13950525488,
+          "mean_high_cycles": 1.75,
+          "parameters": 1823427
+        },
+        {
+          "seed": 123,
+          "source_file": "ta_hrm_act_seed123__best_quality.json",
+          "checkpoint_sha256": "82de2f5fd12bfbcd8539be65f94e54e37b9a06d52d412685c1c60e70ca0d8f1d",
+          "latency_ms_mean": 5.672015296295285,
+          "sequences_per_second": 705.2167159373895,
+          "peak_gpu_memory_bytes": 70427136,
+          "profiled_flops_per_batch": 8233381256,
+          "mean_high_cycles": 1.0,
+          "parameters": 1823427
+        },
+        {
+          "seed": 456,
+          "source_file": "ta_hrm_act_seed456__best_quality.json",
+          "checkpoint_sha256": "00c2c5e633d441919769d590a310214673969eb354dbbf0d3e215bc4a033c01c",
+          "latency_ms_mean": 10.843843030743301,
+          "sequences_per_second": 368.87291605564826,
+          "peak_gpu_memory_bytes": 88256000,
+          "profiled_flops_per_batch": 15855297296,
+          "mean_high_cycles": 2.0,
+          "parameters": 1823427
+        }
+      ]
+    },
+    "act_compute_efficient": {
+      "model": "ta_hrm_act",
+      "policy_name": "compute_efficient",
+      "seeds": [
+        42,
+        123,
+        456
+      ],
+      "metrics": {
+        "latency_ms_mean": {
+          "n": 3,
+          "mean": 5.75821875827387,
+          "sample_std": 0.16442581529197037,
+          "min": 5.583962686359882,
+          "max": 5.910630519501865
+        },
+        "sequences_per_second": {
+          "n": 3,
+          "mean": 695.0392957308082,
+          "sample_std": 19.96557542510812,
+          "min": 676.7467509265173,
+          "max": 716.3371649618869
+        },
+        "peak_gpu_memory_bytes": {
+          "n": 3,
+          "mean": 70427136.0,
+          "sample_std": 0.0,
+          "min": 70427136.0,
+          "max": 70427136.0
+        },
+        "profiled_flops_per_batch": {
+          "n": 3,
+          "mean": 8233381256.0,
+          "sample_std": 0.0,
+          "min": 8233381256.0,
+          "max": 8233381256.0
+        },
+        "mean_high_cycles": {
+          "n": 3,
+          "mean": 1.0,
+          "sample_std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "parameters": {
+          "n": 3,
+          "mean": 1823427.0,
+          "sample_std": 0.0,
+          "min": 1823427.0,
+          "max": 1823427.0
+        }
+      },
+      "runs": [
+        {
+          "seed": 42,
+          "source_file": "ta_hrm_act_seed42__compute_efficient.json",
+          "checkpoint_sha256": "1af941fba8df9b335ee3a8f3e2cc2189fc6100359b06c383c976d280a90fb663",
+          "latency_ms_mean": 5.780063068959862,
+          "sequences_per_second": 692.0339713040208,
+          "peak_gpu_memory_bytes": 70427136,
+          "profiled_flops_per_batch": 8233381256,
+          "mean_high_cycles": 1.0,
+          "parameters": 1823427
+        },
+        {
+          "seed": 123,
+          "source_file": "ta_hrm_act_seed123__compute_efficient.json",
+          "checkpoint_sha256": "82de2f5fd12bfbcd8539be65f94e54e37b9a06d52d412685c1c60e70ca0d8f1d",
+          "latency_ms_mean": 5.583962686359882,
+          "sequences_per_second": 716.3371649618869,
+          "peak_gpu_memory_bytes": 70427136,
+          "profiled_flops_per_batch": 8233381256,
+          "mean_high_cycles": 1.0,
+          "parameters": 1823427
+        },
+        {
+          "seed": 456,
+          "source_file": "ta_hrm_act_seed456__compute_efficient.json",
+          "checkpoint_sha256": "00c2c5e633d441919769d590a310214673969eb354dbbf0d3e215bc4a033c01c",
+          "latency_ms_mean": 5.910630519501865,
+          "sequences_per_second": 676.7467509265173,
+          "peak_gpu_memory_bytes": 70427136,
+          "profiled_flops_per_batch": 8233381256,
+          "mean_high_cycles": 1.0,
+          "parameters": 1823427
+        }
+      ]
+    },
+    "transformer": {
+      "model": "transition_transformer",
+      "policy_name": "validation_selected",
+      "seeds": [
+        42,
+        123,
+        456
+      ],
+      "metrics": {
+        "latency_ms_mean": {
+          "n": 3,
+          "mean": 3.4879326758285365,
+          "sample_std": 0.03166093869899997,
+          "min": 3.454163179267198,
+          "max": 3.5169471753761172
+        },
+        "sequences_per_second": {
+          "n": 3,
+          "mean": 1146.8742531637774,
+          "sample_std": 10.43171455231072,
+          "min": 1137.3500369883216,
+          "max": 1158.022882071426
+        },
+        "peak_gpu_memory_bytes": {
+          "n": 3,
+          "mean": 59551232.0,
+          "sample_std": 0.0,
+          "min": 59551232.0,
+          "max": 59551232.0
+        },
+        "profiled_flops_per_batch": {
+          "n": 3,
+          "mean": 10288125440.0,
+          "sample_std": 0.0,
+          "min": 10288125440.0,
+          "max": 10288125440.0
+        },
+        "parameters": {
+          "n": 3,
+          "mean": 2341441.0,
+          "sample_std": 0.0,
+          "min": 2341441.0,
+          "max": 2341441.0
+        }
+      },
+      "runs": [
+        {
+          "seed": 42,
+          "source_file": "transformer_seed42__validation_selected.json",
+          "checkpoint_sha256": "3619f39ebc6e4370b376664c826e43fcf3cb13d81c2170bf9b2a2fd5784f9894",
+          "latency_ms_mean": 3.5169471753761172,
+          "sequences_per_second": 1137.3500369883216,
+          "peak_gpu_memory_bytes": 59551232,
+          "profiled_flops_per_batch": 10288125440,
+          "mean_high_cycles": null,
+          "parameters": 2341441
+        },
+        {
+          "seed": 123,
+          "source_file": "transformer_seed123__validation_selected.json",
+          "checkpoint_sha256": "c8900e644a95d6075a7446c27825bc98eadc8ff1c64d8a8eead3fac18c20f4db",
+          "latency_ms_mean": 3.454163179267198,
+          "sequences_per_second": 1158.022882071426,
+          "peak_gpu_memory_bytes": 59551232,
+          "profiled_flops_per_batch": 10288125440,
+          "mean_high_cycles": null,
+          "parameters": 2341441
+        },
+        {
+          "seed": 456,
+          "source_file": "transformer_seed456__validation_selected.json",
+          "checkpoint_sha256": "43a9d28e4a7d33f5bca59ec91ec679cae88792a8ad2c42c84e110f9f51e5a506",
+          "latency_ms_mean": 3.492687672842294,
+          "sequences_per_second": 1145.2498404315847,
+          "peak_gpu_memory_bytes": 59551232,
+          "profiled_flops_per_batch": 10288125440,
+          "mean_high_cycles": null,
+          "parameters": 2341441
+        }
+      ]
+    }
+  },
+  "comparisons": {
+    "act_best_quality_vs_fixed_ta_hrm": {
+      "latency_reduction_percent": 25.86587343929726,
+      "throughput_gain_percent": 46.15000502732589,
+      "flops_reduction_percent": 45.971592149554574,
+      "peak_memory_change_percent": 11.207300495947514,
+      "high_cycles_reduction_percent": 47.22222222222222
+    },
+    "act_compute_efficient_vs_fixed_ta_hrm": {
+      "latency_reduction_percent": 51.36901652059718,
+      "throughput_gain_percent": 105.6963002058005,
+      "flops_reduction_percent": 64.91752456074416,
+      "peak_memory_change_percent": -4.276329524419264,
+      "high_cycles_reduction_percent": 66.66666666666667
+    },
+    "transformer_vs_fixed_ta_hrm": {
+      "latency_reduction_percent": 70.5426967164523,
+      "throughput_gain_percent": 239.4164792208349,
+      "flops_reduction_percent": 56.16225013244021,
+      "peak_memory_change_percent": -19.05872037189105
+    }
+  }
+}

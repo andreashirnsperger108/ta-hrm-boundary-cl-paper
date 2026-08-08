@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "snapshot_id": "publication_results_v1",
+  "frozen_date": "2026-08-09",
+  "copied_artifacts": [
+    {
+      "target": "results/iid/final_test/aggregate.json",
+      "source": "outputs/final_test/iid_final_test_v1_20260807_113225/aggregate.json",
+      "sha256": "b1e19a9cd66f72e8ab97f9ea308d8c9561f0a676f4a094cb2fb26d1ed6f013d3",
+      "bytes": 21093
+    },
+    {
+      "target": "results/iid/final_test/aggregate.csv",
+      "source": "outputs/final_test/iid_final_test_v1_20260807_113225/aggregate.csv",
+      "sha256": "1feb837e7b999076a6176993fe53403748028393dbb46d71d1a35945563b4c48",
+      "bytes": 15471
+    },
+    {
+      "target": "results/iid/final_test/complete.json",
+      "source": "outputs/final_test/iid_final_test_v1_20260807_113225/complete.json",
+      "sha256": "4ba98d33a09230ab1d20212c962084ae133ff2ed169bb115cc2370a119dfd55e",
+      "bytes": 259
+    },
+    {
+      "target": "results/iid/compute/aggregate.json",
+      "source": "outputs/compute/iid_compute_locked_20260807_122658/aggregate.json",
+      "sha256": "018924301aaa2967cc24d4279d78d3211b2f26b9eaf14d44dd225e3d0f00284e",
+      "bytes": 12797
+    },
+    {
+      "target": "results/iid/compute/aggregate.csv",
+      "source": "outputs/compute/iid_compute_locked_20260807_122658/aggregate.csv",
+      "sha256": "45dc2bbb66b27a7dc8b8dc8d2e0d222458b656865822732488c79738abac29cf",
+      "bytes": 1553
+    },
+    {
+      "target": "results/continual/validation/aggregate.json",
+      "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/aggregate.json",
+      "sha256": "a8f73f6f40f975e86bc1e4e91fdb5e0ac2efa97ce1fe53e11bcf6458e9e058b2",
+      "bytes": 4665
+    },
+    {
+      "target": "results/continual/validation/aggregate.csv",
+      "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/aggregate.csv",
+      "sha256": "9572de234ed3fbfd33317561d87cf9a525662bb44b31dd33a12663daa29ad7b7",
+      "bytes": 1675
+    },
+    {
+      "target": "results/continual/validation/complete.json",
+      "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/complete.json",
+      "sha256": "a67e362a3fd6f487a0972f70a601d0fbc50bdd3b0a9885f6137ff55194c55411",
+      "bytes": 346
+    },
+    {
+      "target": "results/continual/final_test/aggregate.json",
+      "source": "outputs/final_test/cl_final_test_v1/aggregate.json",
+      "sha256": "f9196768f957e7168b62680ad8556929dcbe04f5f02553c21c6c974f887497bb",
+      "bytes": 4671
+    },
+    {
+      "target": "results/continual/final_test/aggregate.csv",
+      "source": "outputs/final_test/cl_final_test_v1/aggregate.csv",
+      "sha256": "8e9d71200e4500e5d294fdf927b7099f617946f1d01bb2159443e88d1f7b1fd5",
+      "bytes": 1685
+    },
+    {
+      "target": "results/continual/final_test/complete.json",
+      "source": "outputs/final_test/cl_final_test_v1/complete.json",
+      "sha256": "0e60808f303a48771ce36ca84836c5691413135b7fd6c97c1950042945dee866",
+      "bytes": 678
+    },
+    {
+      "target": "results/continual/compute/aggregate.json",
+      "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/aggregate.json",
+      "sha256": "4b2bd16a660719d66de438fdf798fe0ac1ef8b99be04dd440ba22ecbb5ccdf1b",
+      "bytes": 12556
+    },
+    {
+      "target": "results/continual/compute/aggregate.csv",
+      "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/aggregate.csv",
+      "sha256": "7d2aef93a196f2ffeaa68ce9e2bf2d0c7bde5a6438273e97bdde614060878702",
+      "bytes": 1537
+    },
+    {
+      "target": "results/continual/compute/complete.json",
+      "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/complete.json",
+      "sha256": "caec785cebfe4d83a08c297137fc7c3de6829344ee3f234dac8f724206c4e5ac",
+      "bytes": 325
+    }
+  ],
+  "generated_artifacts": [
+    "results/primary_results.csv"
+  ],
+  "raw_predictions_and_checkpoints_versioned": false,
+  "raw_artifact_location": "outputs/ (local or release artifacts)"
+}

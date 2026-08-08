@@ -1,0 +1,40 @@
+# Curated publication results
+
+This directory is the compact, versionable result snapshot for the thesis and
+potential follow-up paper. It contains deterministic copies of the final IID
+and continual-learning aggregates; raw predictions, checkpoints, datasets, and
+large logs remain outside Git under `outputs/` or may be attached to a release.
+
+## Contents
+
+- `primary_results.csv`: one analysis-ready row per IID/CL model policy,
+  combining final quality, continual-learning metrics, and controlled compute.
+- `iid/final_test/`: locked three-seed IID test aggregates and completion marker.
+- `iid/compute/`: controlled IID RTX-4090 compute aggregates.
+- `continual/validation/`: validation-calibrated CL trajectory aggregates.
+- `continual/final_test/`: locked three-seed CL test aggregates and completion marker.
+- `continual/compute/`: controlled CL RTX-4090 compute aggregates.
+- `manifest.json`: source path, byte count, and SHA-256 for every copied artifact.
+- `manifest.sha256`: integrity hashes for the complete snapshot except itself.
+
+All uncertainty values use the sample standard deviation across seeds 42, 123,
+and 456. ACT Compute-efficient is a secondary efficiency policy; the other
+reported model policies are primary comparisons. The controlled compute runs
+use a shared validation batch of four sequences with 512 frames on an NVIDIA
+GeForce RTX 4090, 50 warm-up passes, and 200 measured passes.
+
+The IID and continual rows in `primary_results.csv` are intentionally colocated
+for reporting convenience but are not a paired cross-regime test. IID quality
+uses 6,000 full-sequence test evaluations per job, whereas CL quality is the
+equal-macro final average over four semantic, boundary-centered Task-IL test
+sets containing 5,786 eligible instances. Absolute IID-versus-CL differences
+must therefore not be interpreted as causal forgetting or improvement.
+
+Rebuild from the retained local outputs with:
+
+```bash
+python scripts/build_publication_results.py
+```
+
+The script requires the exact frozen source runs named in its source map and
+fails if any source is missing or a copied hash differs.

@@ -1,0 +1,16 @@
+{
+  "status": "validation_trajectory_complete",
+  "models_completed": [
+    "ta_hrm_seed42",
+    "ta_hrm_seed123",
+    "ta_hrm_seed456",
+    "ta_hrm_act_seed42",
+    "ta_hrm_act_seed123",
+    "ta_hrm_act_seed456",
+    "transformer_seed42",
+    "transformer_seed123",
+    "transformer_seed456"
+  ],
+  "matrix_rows": 240,
+  "test_accessed": false
+}

@@ -32,6 +32,8 @@ scripts/
   profile_compute.py       Inference latency, memory, FLOPs, and throughput
   profile_continual_compute_locked.py  Locked 12-profile CL compute launcher
   aggregate_compute.py     Cross-seed compute summaries and relative savings
+  build_publication_results.py  Deterministic curated IID/CL result snapshot
+results/                   Versioned publication aggregates and SHA-256 manifest
 src/ta_hrm/
   data/                    Features, labels, datasets, and deterministic sampling
   models/                  TA-HRM, TA-HRM-ACT, and Transformer
@@ -375,6 +377,20 @@ Compute-efficient, and three Transformer measurements. It records the exact
 validation input-tensor digest and crop positions so the aggregator can enforce
 an identical batch across all twelve profiles. Add `--resume` together with the
 previous `--output-dir` to continue an interrupted run.
+
+## Curated publication results
+
+The compact, versioned thesis/paper snapshot is stored in [`results/`](results/).
+It contains the final IID and CL validation, test, and controlled-compute
+aggregates, an analysis-ready cross-regime CSV, source provenance, and SHA-256
+integrity manifests. Raw predictions, checkpoints, datasets, and large logs
+remain under ignored `outputs/` paths or may be published as release artifacts.
+
+Rebuild the snapshot from the frozen local outputs with:
+
+```bash
+python scripts/build_publication_results.py
+```
 
 ## Reproducibility
 

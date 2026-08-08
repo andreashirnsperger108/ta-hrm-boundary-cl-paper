@@ -1,0 +1,10 @@
+{
+  "status": "cl_compute_complete",
+  "protocol_id": "cl_compute_locked_v1",
+  "git_revision": "9f2267caf2c170890dd8a6801bb82f0c65241b6c",
+  "gpu_name": "NVIDIA GeForce RTX 4090",
+  "profiles_completed": 12,
+  "validation_accessed": true,
+  "test_accessed": false,
+  "completed_at_utc": "2026-08-08T22:12:17.234913+00:00"
+}

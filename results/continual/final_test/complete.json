@@ -1,0 +1,21 @@
+{
+  "status": "cl_final_test_complete",
+  "protocol_id": "cl_final_test_v1",
+  "lock_sha256": "d3f46d31557fc007d5c017040b7b4b2f717d122ca9202b89a6b662013a6e12b6",
+  "git_revision": "4c139c6ed682356c7c8fc6323d326e04a4c62c03",
+  "models_completed": [
+    "ta_hrm_seed42",
+    "ta_hrm_seed123",
+    "ta_hrm_seed456",
+    "ta_hrm_act_seed42",
+    "ta_hrm_act_seed123",
+    "ta_hrm_act_seed456",
+    "transformer_seed42",
+    "transformer_seed123",
+    "transformer_seed456"
+  ],
+  "matrix_rows": 240,
+  "test_task_manifest_sha256": "f5dc2a7ea7a600c672c732479ad67e35ee63df448c830eaeb9c51cd29b51c0e9",
+  "test_accessed": true,
+  "completed_at_utc": "2026-08-08T21:33:40.993464+00:00"
+}
