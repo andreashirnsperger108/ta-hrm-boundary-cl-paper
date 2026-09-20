@@ -1,0 +1,211 @@
+{
+  "analysis_type": "post_hoc_exploratory",
+  "data_role": "locked_iid_final_test_predictions",
+  "window_size_frames": 256,
+  "matching_tolerance_frames": 5,
+  "distance_definition": "d(b) = min((b + 1) mod w, w - ((b + 1) mod w)); b is the transition between poses b and b + 1",
+  "bins": {
+    "edge_0_5": "d <= 5",
+    "near_6_20": "6 <= d <= 20",
+    "interior_over_20": "d > 20"
+  },
+  "metric_note": "Recall is stratified by reference-target distance after the same global one-to-one event matching used in the locked evaluation.",
+  "summary": {
+    "models": {
+      "transformer": {
+        "seeds": [
+          42,
+          123,
+          456
+        ],
+        "bins": {
+          "edge_0_5": {
+            "distance_label": "d <= 5",
+            "targets_per_seed": [
+              999,
+              999,
+              999
+            ],
+            "recall_at_5_mean": 0.6670003336670004,
+            "recall_at_5_sample_std": 0.05297114697847641
+          },
+          "near_6_20": {
+            "distance_label": "6 <= d <= 20",
+            "targets_per_seed": [
+              3025,
+              3025,
+              3025
+            ],
+            "recall_at_5_mean": 0.6955371900826446,
+            "recall_at_5_sample_std": 0.018784889448165806
+          },
+          "interior_over_20": {
+            "distance_label": "d > 20",
+            "targets_per_seed": [
+              25990,
+              25990,
+              25990
+            ],
+            "recall_at_5_mean": 0.7686674361934077,
+            "recall_at_5_sample_std": 0.028903754589288826
+          }
+        },
+        "overall_recall_at_5_mean": 0.7579129739454921,
+        "overall_recall_at_5_sample_std": 0.025117301211600065
+      },
+      "ta_hrm": {
+        "seeds": [
+          42,
+          123,
+          456
+        ],
+        "bins": {
+          "edge_0_5": {
+            "distance_label": "d <= 5",
+            "targets_per_seed": [
+              999,
+              999,
+              999
+            ],
+            "recall_at_5_mean": 0.9479479479479479,
+            "recall_at_5_sample_std": 0.004363262205746449
+          },
+          "near_6_20": {
+            "distance_label": "6 <= d <= 20",
+            "targets_per_seed": [
+              3025,
+              3025,
+              3025
+            ],
+            "recall_at_5_mean": 0.9436914600550964,
+            "recall_at_5_sample_std": 0.0015622530995876344
+          },
+          "interior_over_20": {
+            "distance_label": "d > 20",
+            "targets_per_seed": [
+              25990,
+              25990,
+              25990
+            ],
+            "recall_at_5_mean": 0.950814415800949,
+            "recall_at_5_sample_std": 0.0036585581397798497
+          }
+        },
+        "overall_recall_at_5_mean": 0.9500011105928344,
+        "overall_recall_at_5_sample_std": 0.003250206426896172
+      }
+    },
+    "descriptive_counterfactual": {
+      "definition": "All Transformer targets at d <= 20 are assigned the observed Transformer interior recall; this is descriptive, not causal.",
+      "transformer_observed_recall_at_5": 0.7579129739454921,
+      "transformer_counterfactual_recall_at_5": 0.7686674361934077,
+      "absolute_recall_gain": 0.010754462247915653,
+      "fixed_minus_transformer_recall_gap": 0.19208813664734237,
+      "gain_as_percent_of_gap": 5.598712359660159
+    }
+  },
+  "inputs": [
+    {
+      "model": "transformer",
+      "seed": 42,
+      "job_id": "transformer_seed42__validation_selected",
+      "checkpoint_sha256": "3619f39ebc6e4370b376664c826e43fcf3cb13d81c2170bf9b2a2fd5784f9894",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed42__validation_selected/predictions.jsonl",
+      "predictions_sha256": "46868abe3c6356dd3c4122dd60b3699ca6160a3269e9353e93617de2f8631548",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed42__validation_selected/result.json",
+      "result_sha256": "a3510c0a699c01167aa95a99ee880eba8ede6a542cadb82c516ddbbf8ffe4b2b",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 23604,
+        "fp@5": 4019,
+        "fn@5": 6410
+      }
+    },
+    {
+      "model": "transformer",
+      "seed": 123,
+      "job_id": "transformer_seed123__validation_selected",
+      "checkpoint_sha256": "c8900e644a95d6075a7446c27825bc98eadc8ff1c64d8a8eead3fac18c20f4db",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed123__validation_selected/predictions.jsonl",
+      "predictions_sha256": "b34285984a2fa99d1774c38b6b68831004cb6494b346e733c0ecca76800224a2",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed123__validation_selected/result.json",
+      "result_sha256": "312ebf86040f91a37cf209fccea802b8fe4b002d2827f06483a83bbf5d2a65bb",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 22183,
+        "fp@5": 2762,
+        "fn@5": 7831
+      }
+    },
+    {
+      "model": "transformer",
+      "seed": 456,
+      "job_id": "transformer_seed456__validation_selected",
+      "checkpoint_sha256": "43a9d28e4a7d33f5bca59ec91ec679cae88792a8ad2c42c84e110f9f51e5a506",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed456__validation_selected/predictions.jsonl",
+      "predictions_sha256": "6fd7a4a105d6307b7a4cfc01e3ecbfd0b97d19395d30d25bbdd83c7cca6e8986",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/transformer_seed456__validation_selected/result.json",
+      "result_sha256": "312ec1bb8103d912cbd644a9973579e7f3b6b3b5a236b2873df0826c4d00d553",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 22457,
+        "fp@5": 3490,
+        "fn@5": 7557
+      }
+    },
+    {
+      "model": "ta_hrm",
+      "seed": 42,
+      "job_id": "ta_hrm_seed42__validation_selected",
+      "checkpoint_sha256": "009b80799bfe17d32554514a3cd1dd226fc5fe4ceff959710594f0fd361a1073",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed42__validation_selected/predictions.jsonl",
+      "predictions_sha256": "143c6146694901692322e1e396dde4c3f7072c17437530fa16a5ce3f91eb328f",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed42__validation_selected/result.json",
+      "result_sha256": "be57fa76ece429f0a38c0c4ed6ee11b0ad069446e0d48e9592b495585918c897",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 28609,
+        "fp@5": 1538,
+        "fn@5": 1405
+      }
+    },
+    {
+      "model": "ta_hrm",
+      "seed": 123,
+      "job_id": "ta_hrm_seed123__validation_selected",
+      "checkpoint_sha256": "f456d62898b97dab8beb1c54fec6076e2e3306077d60441a38080ddc4785a6a8",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed123__validation_selected/predictions.jsonl",
+      "predictions_sha256": "e60256a5e0eca498cc66cfcb5e66e932c74c98249b1660ffdfc2500d02840072",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed123__validation_selected/result.json",
+      "result_sha256": "4d0ec118a8446e808ba554712306df165b5409d38603ba8e11b46d5622930e5b",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 28517,
+        "fp@5": 1073,
+        "fn@5": 1497
+      }
+    },
+    {
+      "model": "ta_hrm",
+      "seed": 456,
+      "job_id": "ta_hrm_seed456__validation_selected",
+      "checkpoint_sha256": "2060252dedfb4c277cba67ac5c54d919fa6158dda66c44056be9ed9fedb5054e",
+      "predictions_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed456__validation_selected/predictions.jsonl",
+      "predictions_sha256": "e8a6423f40067c0451e6e84b04134e435b63841bab7b86bcedc8976ee1a1870b",
+      "result_path": "outputs/final_test/iid_final_test_v1_20260807_113225/evaluations/ta_hrm_seed456__validation_selected/result.json",
+      "result_sha256": "2f0fe534f538f247794a60b0b347e527942cfed503cfa05f22ac556dab945179",
+      "sequences": 6000,
+      "targets": 30014,
+      "reconstructed_metrics": {
+        "tp@5": 28414,
+        "fp@5": 1111,
+        "fn@5": 1600
+      }
+    }
+  ]
+}

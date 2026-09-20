@@ -11,6 +11,8 @@ large logs remain outside Git under `outputs/` or may be attached to a release.
   combining final quality, continual-learning metrics, and controlled compute.
 - `iid/final_test/`: locked three-seed IID test aggregates and completion marker.
 - `iid/compute/`: controlled IID RTX-4090 compute aggregates.
+- `iid/window_edge_analysis/`: exploratory post-hoc recall stratification by
+  distance to the 256-frame attention-window edge, including source hashes.
 - `continual/validation/`: validation-calibrated CL trajectory aggregates.
 - `continual/final_test/`: locked three-seed CL test aggregates and completion marker.
 - `continual/compute/`: controlled CL RTX-4090 compute aggregates.
@@ -38,3 +40,8 @@ python scripts/build_publication_results.py
 
 The script requires the exact frozen source runs named in its source map and
 fails if any source is missing or a copied hash differs.
+
+The window-edge diagnostic is generated separately from the retained locked IID
+predictions with `python scripts/analyze_attention_window_edges.py`. It verifies
+the official TP/FP/FN totals before stratification and must be interpreted as a
+descriptive sensitivity analysis rather than a causal architecture ablation.

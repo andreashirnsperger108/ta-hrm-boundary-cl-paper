@@ -344,6 +344,20 @@ saves per-sequence predictions, per-run metrics and timing, provenance, and
 cross-seed JSON/CSV summaries. An interrupted evaluation can be continued by
 adding `--resume`; completed jobs are not repeated.
 
+The exploratory attention-window edge diagnostic reuses these frozen
+per-sequence predictions and does not train, recalibrate, or select a model. It
+first reconstructs each locked run's global one-to-one TP/FP/FN counts and then
+stratifies matched reference boundaries by their distance to a 256-frame window
+edge. Run it with:
+
+```bash
+python scripts/analyze_attention_window_edges.py
+```
+
+The compact CSV and JSON outputs are written to
+`results/iid/window_edge_analysis/`. The JSON records the source hashes, the
+index convention, and the exploratory, non-causal status of the comparison.
+
 For model-only compute measurements, profile the same validation batch and
 tensor length for every checkpoint. ACT policies must pass their locked halting
 threshold explicitly:
