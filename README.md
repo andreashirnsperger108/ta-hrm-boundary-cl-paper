@@ -13,37 +13,22 @@ All models predict one boundary logit for every valid transition between consecu
 ## Repository layout
 
 ```text
-configs/
-  iid/                     Reference configurations and thesis-main IID recipes
-  continual/               Task taxonomy plus locked main and smoke protocols
-  evaluation/              Versioned IID/CL test, calibration, and compute locks
-scripts/
-  prepare_compmo.py        Download and verify CompMo
-  prepare_continual_tasks.py  Build sequence-disjoint task manifests
-  train.py                 IID training, recovery, and validation calibration
-  train_chunked.py         Memory-safe process restarts for long runs
-  calibrate.py             Decoder and ACT halting sweeps on validation data
-  evaluate.py              Frozen validation/test evaluation with a test gate
-  train_continual.py       Naive Task-IL training from random initialization
-  calibrate_continual.py   Locked macro-task CL validation sweeps
-  evaluate_continual_locked.py  Locked calibrated validation trajectories
-  evaluate_continual_test_locked.py  One-time locked CL test trajectories
-  run_seeds.py             Reproducible multi-seed IID launcher
-  profile_compute.py       Inference latency, memory, FLOPs, and throughput
-  profile_continual_compute_locked.py  Locked 12-profile CL compute launcher
-  aggregate_compute.py     Cross-seed compute summaries and relative savings
-  build_publication_results.py  Deterministic curated IID/CL result snapshot
-  generate_thesis_figures.py  All thesis charts, matrices, and architecture diagrams
-results/                   Versioned publication aggregates and SHA-256 manifest
-figure_data/               Curated 5 × 4 CL matrices for the four matrix plots
-src/ta_hrm/
-  data/                    Features, labels, datasets, and deterministic sampling
-  models/                  TA-HRM, TA-HRM-ACT, and Transformer
-  training/                Loss, optimization, recovery, and evaluation loops
-  evaluation/              Event decoding, matching, AP, and calibration
-  continual/               Task construction and continual-learning metrics
-tests/                     Unit and integration tests
+configs/       IID, continual-learning, and locked evaluation protocols
+scripts/       Data preparation, training, evaluation, profiling, and figures
+src/ta_hrm/    Models and experiment implementation
+results/       Versioned result aggregates and SHA-256 manifests
+figure_data/   Curated values for the CL matrix figures
+tests/         Automated tests
 ```
+
+| Task | Main scripts |
+|---|---|
+| Prepare data | `prepare_compmo.py`, `prepare_continual_tasks.py` |
+| Train models | `run_seeds.py`, `train_continual.py` |
+| Calibrate policies | `calibrate.py`, `calibrate_continual.py` |
+| Evaluate locked tests | `evaluate_locked_test.py`, `evaluate_continual_test_locked.py` |
+| Profile compute | `profile_compute.py`, `profile_continual_compute_locked.py` |
+| Produce results and figures | `build_publication_results.py`, `generate_thesis_figures.py` |
 
 ## Thesis figures
 
