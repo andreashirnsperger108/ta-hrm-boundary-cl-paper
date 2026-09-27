@@ -2,8 +2,14 @@
 
 This directory is the compact, versionable result snapshot for the thesis and
 potential follow-up paper. It contains deterministic copies of the final IID
-and continual-learning aggregates; raw predictions, checkpoints, datasets, and
-large logs remain outside Git under `outputs/` or may be attached to a release.
+and continual-learning aggregates; raw predictions, checkpoints, and large
+logs remain outside Git under the local `outputs/` directory, while the
+CompMo dataset remains under local `data_raw/`. They are not part of this
+versioned snapshot. The snapshot permits independent inspection of the
+published aggregates and their hashes, but repeating the exact locked
+evaluations requires the original local checkpoints and dataset. The separate
+window-edge analysis requires saved IID predictions. New training runs produce
+new checkpoint hashes and need a new evaluation lock.
 
 ## Contents
 

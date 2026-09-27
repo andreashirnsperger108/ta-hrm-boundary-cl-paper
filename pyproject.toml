@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
+figures = ["pandas>=2.0", "matplotlib>=3.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

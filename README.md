@@ -14,7 +14,7 @@ All models predict one boundary logit for every valid transition between consecu
 
 ```text
 configs/
-  iid/                     Reference configurations for the three models
+  iid/                     Reference configurations and thesis-main IID recipes
   continual/               Task taxonomy plus locked main and smoke protocols
   evaluation/              Versioned IID/CL test, calibration, and compute locks
 scripts/
@@ -70,8 +70,11 @@ Python 3.10 or newer and a CUDA-enabled PyTorch installation are recommended.
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,figures]"
 ```
+
+The `figures` extra installs pandas and Matplotlib for
+`scripts/generate_thesis_figures.py`; the training code does not require them.
 
 ## Data preparation
 
@@ -83,11 +86,23 @@ CompMo validation IDs are read from `val.txt` but their motion files reside in t
 
 ## IID experiments
 
+The historical `configs/iid/*.yaml` files specify 5,000 training and 625
+validation sequences and remain unchanged because the locked CL protocol
+references their hashes. They are **not** the configurations of the reported
+IID thesis runs. Reproduction recipes for the latter are under
+`configs/iid/thesis_main/` and specify 20,000 training and 2,500 validation
+sequences. These recipes were reconstructed after the runs from their saved
+effective configurations; they are not presented as files committed before
+training. The retained `outputs/iid/<run>/config.json` files are the historical
+per-run records. Fixed TA-HRM seed 42 used `[1, 3, 5, 10]` for its training-time
+decoder tolerance list, while seeds 123 and 456 used `[0, 1, 3, 5, 10]`.
+The final locked IID test evaluates the declared test tolerances for every seed.
+
 Train fixed-depth TA-HRM:
 
 ```bash
 python scripts/train_chunked.py \
-  --config configs/iid/ta_hrm.yaml \
+  --config configs/iid/thesis_main/ta_hrm_seed42.yaml \
   --data-root data_raw/compmo \
   --output-dir outputs/iid \
   --device cuda
@@ -97,7 +112,7 @@ Train TA-HRM-ACT stage 2 from the selected TA-HRM checkpoint:
 
 ```bash
 python scripts/train_chunked.py \
-  --config configs/iid/ta_hrm_act.yaml \
+  --config configs/iid/thesis_main/ta_hrm_act.yaml \
   --data-root data_raw/compmo \
   --output-dir outputs/iid \
   --init-checkpoint outputs/iid/<ta_hrm_run>/checkpoints/best.pt \
@@ -108,7 +123,7 @@ Train the Transformer baseline:
 
 ```bash
 python scripts/train_chunked.py \
-  --config configs/iid/transformer.yaml \
+  --config configs/iid/thesis_main/transformer.yaml \
   --data-root data_raw/compmo \
   --output-dir outputs/iid \
   --device cuda
@@ -132,15 +147,30 @@ python scripts/calibrate.py \
   --device cuda
 ```
 
-The reference three-seed launcher is:
+For all three predefined seeds, launch Fixed TA-HRM in two batches to preserve
+the seed-42 training-time tolerance setting:
 
 ```bash
 python scripts/run_seeds.py \
-  --config configs/iid/ta_hrm.yaml \
+  --config configs/iid/thesis_main/ta_hrm_seed42.yaml \
   --data-root data_raw/compmo \
   --output-dir outputs/iid \
-  --seeds 42 123 456
+  --seeds 42
+python scripts/run_seeds.py \
+  --config configs/iid/thesis_main/ta_hrm.yaml \
+  --data-root data_raw/compmo \
+  --output-dir outputs/iid \
+  --seeds 123 456
 ```
+
+The same launcher can run the Transformer with
+`configs/iid/thesis_main/transformer.yaml` and seeds `42 123 456`. For ACT,
+use `configs/iid/thesis_main/ta_hrm_act.yaml`, seeds `42 123 456`, and
+`--init-checkpoints` followed by the three **seed-matched** Fixed TA-HRM
+`best.pt` paths in that order. The ACT Q-head must not be initialized from
+another seed's backbone. The published checkpoint and calibration hashes remain
+in `configs/evaluation/iid_test_locked.yaml`; rerunning training creates new
+artifacts and does not replace those historical locks.
 
 ## Task-incremental experiments
 
@@ -360,7 +390,8 @@ index convention, and the exploratory, non-causal status of the comparison.
 
 For model-only compute measurements, profile the same validation batch and
 tensor length for every checkpoint. ACT policies must pass their locked halting
-threshold explicitly:
+threshold explicitly. The following example uses the IID ACT Best Quality
+policy for **seed 42**, whose locked halt threshold is `0.65`:
 
 ```bash
 python scripts/profile_compute.py \
@@ -376,7 +407,12 @@ python scripts/profile_compute.py \
   --device cuda
 ```
 
-Omit `--act-halt-threshold` for Fixed TA-HRM and Transformer checkpoints. The
+For IID ACT Best Quality, the locked thresholds for seeds 123 and 456 are
+`0.40` and `0.50`, respectively; the ACT Compute-efficient threshold is `0.05`
+for all three seeds. Read the selected policy for the corresponding checkpoint
+from `configs/evaluation/iid_test_locked.yaml` and set `--policy-name` to
+`compute_efficient` for that policy. Omit `--act-halt-threshold` for Fixed TA-HRM
+and Transformer checkpoints. The
 profile records checkpoint hash, Git revision, GPU, input sequence IDs, valid
 lengths, latency, throughput, peak memory, FLOPs, and mean high cycles.
 
@@ -416,8 +452,15 @@ previous `--output-dir` to continue an interrupted run.
 The compact, versioned thesis/paper snapshot is stored in [`results/`](results/).
 It contains the final IID and CL validation, test, and controlled-compute
 aggregates, an analysis-ready cross-regime CSV, source provenance, and SHA-256
-integrity manifests. Raw predictions, checkpoints, datasets, and large logs
-remain under ignored `outputs/` paths or may be published as release artifacts.
+integrity manifests. Raw predictions, checkpoints, and large logs remain local
+under ignored `outputs/` paths; the CompMo dataset remains under ignored
+`data_raw/`. These files are not versioned or bundled with this repository.
+The committed aggregates and hashes permit inspection of the reported summary
+values. Rerunning a locked evaluator requires the original local checkpoints
+and dataset; reproducing the exploratory window-edge analysis additionally
+requires the saved IID predictions. New training runs produce new checkpoint
+hashes and therefore require a new evaluation lock. The repository alone does
+not reproduce the exact historical checkpoint bytes.
 
 Rebuild the snapshot from the frozen local outputs with:
 
