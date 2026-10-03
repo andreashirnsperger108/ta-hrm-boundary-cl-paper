@@ -1,8 +1,14 @@
 import csv
+import contextlib
 import hashlib
+import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from scripts import build_publication_results
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +20,46 @@ def sha256(path: Path) -> str:
 
 
 class PublicationResultsTests(unittest.TestCase):
+    def test_publication_normalizes_line_endings_and_preserves_source_fingerprint(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "outputs" / "aggregate.json"
+            source.parent.mkdir()
+            raw = b'{\r\n  "f1": 0.9570244304385396\r\n}\r\n'
+            source.write_bytes(raw)
+            results = root / "results"
+            with (
+                patch.object(build_publication_results, "ROOT", root),
+                patch.object(build_publication_results, "RESULTS", results),
+                patch.object(
+                    build_publication_results, "SOURCES", {"aggregate.json": "outputs/aggregate.json"}
+                ),
+                patch.object(build_publication_results, "primary_rows", return_value=[{"f1": 0.957}]),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                build_publication_results.main()
+            published = results / "aggregate.json"
+            self.assertEqual(source.read_bytes(), raw)
+            self.assertEqual(published.read_bytes(), raw.replace(b"\r\n", b"\n"))
+            self.assertEqual(json.loads(published.read_bytes()), json.loads(raw))
+            manifest = json.loads((results / "manifest.json").read_text(encoding="utf-8"))
+            entry = manifest["copied_artifacts"][0]
+            self.assertEqual(entry["source_sha256"], sha256(source))
+            self.assertEqual(entry["source_bytes"], len(raw))
+            self.assertEqual(entry["sha256"], sha256(published))
+            self.assertEqual(entry["bytes"], published.stat().st_size)
+            for path in results.iterdir():
+                self.assertNotIn(b"\r\n", path.read_bytes())
+            for line in (results / "manifest.sha256").read_text().splitlines():
+                digest, relative = line.split("  ", 1)
+                self.assertEqual(digest, sha256(results / relative))
+
+    def test_published_text_uses_lf_line_endings(self):
+        for path in RESULTS.rglob("*"):
+            if path.is_file():
+                with self.subTest(path=path.relative_to(RESULTS)):
+                    self.assertNotIn(b"\r\n", path.read_bytes())
+
     def test_manifest_hashes_every_versioned_artifact(self):
         lines = (RESULTS / "manifest.sha256").read_text(encoding="utf-8").splitlines()
         recorded = {}

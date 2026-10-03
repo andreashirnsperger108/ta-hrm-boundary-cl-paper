@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 
@@ -38,6 +39,10 @@ class ContinualCalibrationProtocolTests(unittest.TestCase):
             [0, 1, 2, 3, 4],
         )
 
+    @unittest.skipUnless(
+        os.environ.get("TA_HRM_LOCAL_ARTIFACT_TESTS") == "1",
+        "Requires retained local artifacts; set TA_HRM_LOCAL_ARTIFACT_TESTS=1 to audit them",
+    )
     def test_all_local_calibration_inputs_match_locked_hashes(self):
         verify_calibration_inputs(PROJECT_ROOT, load_yaml(PROTOCOL_PATH))
 
@@ -106,6 +111,10 @@ class ContinualCalibrationProtocolTests(unittest.TestCase):
         self.assertFalse(lock["matrix_application"]["recalibrate_per_task"])
         self.assertFalse(lock["reporting"]["test_access_allowed"])
 
+    @unittest.skipUnless(
+        os.environ.get("TA_HRM_LOCAL_ARTIFACT_TESTS") == "1",
+        "Requires retained local artifacts; set TA_HRM_LOCAL_ARTIFACT_TESTS=1 to audit them",
+    )
     def test_locked_validation_policies_match_all_calibration_artifacts(self):
         verify_policy_lock_inputs(PROJECT_ROOT, load_yaml(POLICY_LOCK_PATH))
 

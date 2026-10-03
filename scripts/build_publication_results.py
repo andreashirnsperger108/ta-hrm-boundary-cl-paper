@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 
@@ -130,7 +129,7 @@ def write_primary_summary() -> None:
     rows = primary_rows()
     path = RESULTS / "primary_results.csv"
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -144,15 +143,20 @@ def main() -> None:
         if not source.is_file():
             raise FileNotFoundError(source)
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        # Publish UTF-8 text with LF endings while retaining the raw source fingerprint.
+        source_bytes = source.read_bytes()
+        published_bytes = source_bytes.replace(b"\r\n", b"\n")
+        target.write_bytes(published_bytes)
         source_hash = sha256(source)
         target_hash = sha256(target)
-        if source_hash != target_hash:
+        if target.read_bytes() != published_bytes:
             raise RuntimeError(f"Copy integrity failure: {target_name}")
         entries.append(
             {
                 "target": target.relative_to(ROOT).as_posix(),
                 "source": source.relative_to(ROOT).as_posix(),
+                "source_sha256": source_hash,
+                "source_bytes": len(source_bytes),
                 "sha256": target_hash,
                 "bytes": target.stat().st_size,
             }
@@ -160,23 +164,26 @@ def main() -> None:
 
     write_primary_summary()
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "snapshot_id": "publication_results_v1",
         "frozen_date": "2026-08-09",
+        "publication_serialization": {"encoding": "utf-8", "line_endings": "LF"},
         "copied_artifacts": entries,
         "generated_artifacts": ["results/primary_results.csv"],
         "raw_predictions_and_checkpoints_versioned": False,
         "raw_artifact_location": "outputs/ (local or release artifacts)",
     }
     (RESULTS / "manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
 
     hash_paths = sorted(
         path for path in RESULTS.rglob("*") if path.is_file() and path.name != "manifest.sha256"
     )
     lines = [f"{sha256(path)}  {path.relative_to(RESULTS).as_posix()}" for path in hash_paths]
-    (RESULTS / "manifest.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (RESULTS / "manifest.sha256").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+    )
     print(f"publication_results_files={len(hash_paths)}")
     print(f"output={RESULTS}")
 

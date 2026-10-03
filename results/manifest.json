@@ -1,89 +1,121 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "snapshot_id": "publication_results_v1",
   "frozen_date": "2026-08-09",
+  "publication_serialization": {
+    "encoding": "utf-8",
+    "line_endings": "LF"
+  },
   "copied_artifacts": [
     {
       "target": "results/iid/final_test/aggregate.json",
       "source": "outputs/final_test/iid_final_test_v1_20260807_113225/aggregate.json",
-      "sha256": "b1e19a9cd66f72e8ab97f9ea308d8c9561f0a676f4a094cb2fb26d1ed6f013d3",
-      "bytes": 21093
+      "source_sha256": "b1e19a9cd66f72e8ab97f9ea308d8c9561f0a676f4a094cb2fb26d1ed6f013d3",
+      "source_bytes": 21093,
+      "sha256": "ba7e0cee20584cce01c68ab2aa5d014b0667c500926543beea3944c9941f83d8",
+      "bytes": 20292
     },
     {
       "target": "results/iid/final_test/aggregate.csv",
       "source": "outputs/final_test/iid_final_test_v1_20260807_113225/aggregate.csv",
-      "sha256": "1feb837e7b999076a6176993fe53403748028393dbb46d71d1a35945563b4c48",
-      "bytes": 15471
+      "source_sha256": "1feb837e7b999076a6176993fe53403748028393dbb46d71d1a35945563b4c48",
+      "source_bytes": 15471,
+      "sha256": "c23aac89aa4cb9da4f08f04dbbcf8b84709b323d177cd1700dba7e04ec4a0c30",
+      "bytes": 15282
     },
     {
       "target": "results/iid/final_test/complete.json",
       "source": "outputs/final_test/iid_final_test_v1_20260807_113225/complete.json",
+      "source_sha256": "4ba98d33a09230ab1d20212c962084ae133ff2ed169bb115cc2370a119dfd55e",
+      "source_bytes": 259,
       "sha256": "4ba98d33a09230ab1d20212c962084ae133ff2ed169bb115cc2370a119dfd55e",
       "bytes": 259
     },
     {
       "target": "results/iid/compute/aggregate.json",
       "source": "outputs/compute/iid_compute_locked_20260807_122658/aggregate.json",
-      "sha256": "018924301aaa2967cc24d4279d78d3211b2f26b9eaf14d44dd225e3d0f00284e",
-      "bytes": 12797
+      "source_sha256": "018924301aaa2967cc24d4279d78d3211b2f26b9eaf14d44dd225e3d0f00284e",
+      "source_bytes": 12797,
+      "sha256": "567eb8cefc85422107e571aef60bd97e5d5c8203d1ce1bf051c29eaec60866d4",
+      "bytes": 12403
     },
     {
       "target": "results/iid/compute/aggregate.csv",
       "source": "outputs/compute/iid_compute_locked_20260807_122658/aggregate.csv",
-      "sha256": "45dc2bbb66b27a7dc8b8dc8d2e0d222458b656865822732488c79738abac29cf",
-      "bytes": 1553
+      "source_sha256": "45dc2bbb66b27a7dc8b8dc8d2e0d222458b656865822732488c79738abac29cf",
+      "source_bytes": 1553,
+      "sha256": "9ad76aac875ad6c684cd914c2b58f1c4fd2f0a7d61a0f7f34c2726b2cfef8667",
+      "bytes": 1548
     },
     {
       "target": "results/continual/validation/aggregate.json",
       "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/aggregate.json",
+      "source_sha256": "a8f73f6f40f975e86bc1e4e91fdb5e0ac2efa97ce1fe53e11bcf6458e9e058b2",
+      "source_bytes": 4665,
       "sha256": "a8f73f6f40f975e86bc1e4e91fdb5e0ac2efa97ce1fe53e11bcf6458e9e058b2",
       "bytes": 4665
     },
     {
       "target": "results/continual/validation/aggregate.csv",
       "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/aggregate.csv",
-      "sha256": "9572de234ed3fbfd33317561d87cf9a525662bb44b31dd33a12663daa29ad7b7",
-      "bytes": 1675
+      "source_sha256": "9572de234ed3fbfd33317561d87cf9a525662bb44b31dd33a12663daa29ad7b7",
+      "source_bytes": 1675,
+      "sha256": "55eea2bf3b7333d55aa07a436f2e26eb849045000ff681f80a17a45b2caafb1f",
+      "bytes": 1656
     },
     {
       "target": "results/continual/validation/complete.json",
       "source": "outputs/continual_evaluation/cl_validation_trajectory_v1_20260808_193738/complete.json",
+      "source_sha256": "a67e362a3fd6f487a0972f70a601d0fbc50bdd3b0a9885f6137ff55194c55411",
+      "source_bytes": 346,
       "sha256": "a67e362a3fd6f487a0972f70a601d0fbc50bdd3b0a9885f6137ff55194c55411",
       "bytes": 346
     },
     {
       "target": "results/continual/final_test/aggregate.json",
       "source": "outputs/final_test/cl_final_test_v1/aggregate.json",
+      "source_sha256": "f9196768f957e7168b62680ad8556929dcbe04f5f02553c21c6c974f887497bb",
+      "source_bytes": 4671,
       "sha256": "f9196768f957e7168b62680ad8556929dcbe04f5f02553c21c6c974f887497bb",
       "bytes": 4671
     },
     {
       "target": "results/continual/final_test/aggregate.csv",
       "source": "outputs/final_test/cl_final_test_v1/aggregate.csv",
-      "sha256": "8e9d71200e4500e5d294fdf927b7099f617946f1d01bb2159443e88d1f7b1fd5",
-      "bytes": 1685
+      "source_sha256": "8e9d71200e4500e5d294fdf927b7099f617946f1d01bb2159443e88d1f7b1fd5",
+      "source_bytes": 1685,
+      "sha256": "30622b3d8475f629759c52a73351f359c8a0123ce46cc2a50eef8b3a97c16051",
+      "bytes": 1666
     },
     {
       "target": "results/continual/final_test/complete.json",
       "source": "outputs/final_test/cl_final_test_v1/complete.json",
+      "source_sha256": "0e60808f303a48771ce36ca84836c5691413135b7fd6c97c1950042945dee866",
+      "source_bytes": 678,
       "sha256": "0e60808f303a48771ce36ca84836c5691413135b7fd6c97c1950042945dee866",
       "bytes": 678
     },
     {
       "target": "results/continual/compute/aggregate.json",
       "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/aggregate.json",
+      "source_sha256": "4b2bd16a660719d66de438fdf798fe0ac1ef8b99be04dd440ba22ecbb5ccdf1b",
+      "source_bytes": 12556,
       "sha256": "4b2bd16a660719d66de438fdf798fe0ac1ef8b99be04dd440ba22ecbb5ccdf1b",
       "bytes": 12556
     },
     {
       "target": "results/continual/compute/aggregate.csv",
       "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/aggregate.csv",
-      "sha256": "7d2aef93a196f2ffeaa68ce9e2bf2d0c7bde5a6438273e97bdde614060878702",
-      "bytes": 1537
+      "source_sha256": "7d2aef93a196f2ffeaa68ce9e2bf2d0c7bde5a6438273e97bdde614060878702",
+      "source_bytes": 1537,
+      "sha256": "765da750a7bea3e54bbca8eb09a83ef2ee0e344a706f39749e463bb6e2e9b26c",
+      "bytes": 1532
     },
     {
       "target": "results/continual/compute/complete.json",
       "source": "outputs/compute/cl_compute_locked_v1_20260808_221047/complete.json",
+      "source_sha256": "caec785cebfe4d83a08c297137fc7c3de6829344ee3f234dac8f724206c4e5ac",
+      "source_bytes": 325,
       "sha256": "caec785cebfe4d83a08c297137fc7c3de6829344ee3f234dac8f724206c4e5ac",
       "bytes": 325
     }

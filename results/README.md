@@ -25,6 +25,12 @@ new checkpoint hashes and need a new evaluation lock.
 - `manifest.json`: source path, byte count, and SHA-256 for every copied artifact.
 - `manifest.sha256`: integrity hashes for the complete snapshot except itself.
 
+Published CSV and JSON files use UTF-8 with LF line endings. In `manifest.json`,
+`sha256` and `bytes` describe the published file; `source_sha256` and
+`source_bytes` retain the exact fingerprint of the original local source before
+line-ending normalization. This packaging step changes no numerical values or
+historical checkpoint, calibration, or test locks.
+
 All uncertainty values use the sample standard deviation across seeds 42, 123,
 and 456. ACT Compute-efficient is a secondary efficiency policy; the other
 reported model policies are primary comparisons. The controlled compute runs

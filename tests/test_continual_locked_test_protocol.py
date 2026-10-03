@@ -1,3 +1,4 @@
+import os
 import unittest
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from ta_hrm.evaluation.continual_locked_test import (
     validate_cl_test_lock,
 )
 from ta_hrm.utils.config import load_yaml
+from ta_hrm.evaluation.locked_test import verify_locked_file
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,32 @@ class ContinualLockedTestProtocolTests(unittest.TestCase):
         self.assertEqual(construction["task_weighting"], "equal_macro_average")
 
     def test_source_locks_cover_nine_models_and_twelve_policy_trajectories(self):
+        # These source specifications are public and must be verifiable in a fresh checkout.
+        lock = load_yaml(LOCK_PATH)
+        source_paths = {
+            name: verify_locked_file(PROJECT_ROOT, specification, name)
+            for name, specification in lock["source_locks"].items()
+        }
+        calibration = load_yaml(source_paths["calibration_protocol"])
+        policies = load_yaml(source_paths["validation_policy_lock"])
+        self.assertEqual(len(calibration["models"]), 9)
+        self.assertEqual(len(policies["models"]), 9)
+        self.assertEqual(sum(len(model["policies"]) for model in policies["models"]), 12)
+        self.assertEqual(
+            sum(len(model["stage_checkpoints"]) for model in calibration["models"]), 36
+        )
+        final_checkpoints = {
+            model["id"]: model["stage_checkpoints"][4] for model in calibration["models"]
+        }
+        self.assertEqual(
+            final_checkpoints, {model["id"]: model["checkpoint"] for model in policies["models"]}
+        )
+
+    @unittest.skipUnless(
+        os.environ.get("TA_HRM_LOCAL_ARTIFACT_TESTS") == "1",
+        "Requires retained local artifacts; set TA_HRM_LOCAL_ARTIFACT_TESTS=1 to audit them",
+    )
+    def test_local_source_locks_match_all_retained_checkpoints(self):
         calibration, policies = load_and_verify_source_locks(
             PROJECT_ROOT, load_yaml(LOCK_PATH)
         )

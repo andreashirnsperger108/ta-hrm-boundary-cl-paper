@@ -455,6 +455,13 @@ python scripts/build_publication_results.py
 
 ## Reproducibility
 
+Run the repository tests with `python -m unittest discover -s tests -v`.
+GitHub CI verifies the public protocols and publication files in a fresh checkout.
+Three additional integration tests require the retained local manifests,
+calibration artifacts, and checkpoints under `outputs/`. Set the environment
+variable `TA_HRM_LOCAL_ARTIFACT_TESTS=1` to run those audits as well; missing or
+modified locked inputs then cause a failure. The audits do not run model inference.
+
 - Store the exact Git commit, configuration, task manifest, seed, and calibrated decoder with every result.
 - Use identical split IDs, feature settings, batch size, epoch budget, early stopping, and decoder protocol across model comparisons.
 - Report mean and standard deviation across seeds.
