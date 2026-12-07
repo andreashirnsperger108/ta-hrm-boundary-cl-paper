@@ -12,17 +12,10 @@ from pathlib import Path
 import numpy as np
 
 from analyze_attention_window_edges import match_events, sha256_file
-from bootstrap_iid_act import SEEDS, f1
+from paper_analysis_common import POLICIES, ROOT, SEEDS, f1
 
 
-ROOT = Path("outputs/final_test")
 OUT = Path("outputs/paper/bootstrap_all_predictions")
-POLICIES = (
-    ("Fixed TA-HRM", "ta_hrm", "validation_selected", "validation_calibrated"),
-    ("ACT-Q", "ta_hrm_act", "best_quality", "best_quality"),
-    ("ACT-E", "ta_hrm_act", "compute_efficient", "compute_efficient"),
-    ("Transformer", "transformer", "validation_selected", "validation_calibrated"),
-)
 TRANSFER = ("final_average_f1", "average_forgetting_f1", "backward_transfer_f1", "forward_transfer_f1")
 TOL = 5
 

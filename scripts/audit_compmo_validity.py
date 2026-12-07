@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from analyze_attention_window_edges import sha256_file
-from bootstrap_all_predictions import POLICIES, ROOT, SEEDS
+from paper_analysis_common import POLICIES, ROOT, SEEDS
 
 
 FPS, CROP, TOLERANCE, DISTANCE = 20, 512, 5, 30

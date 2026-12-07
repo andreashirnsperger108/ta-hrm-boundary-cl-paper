@@ -20,4 +20,4 @@ The script checks matching references, sequence IDs, CL window coordinates and t
 
 ## Local outputs
 
-Under `outputs/paper/bootstrap_all_predictions/`, `intervals.csv` contains per-policy and all six pairwise intervals for IID F1@5, all CL stage/task F1@5 cells and the four CL summary metrics. `bootstrap_replicates.npz` stores the per-seed draws as NumPy arrays. `summary.json` records coverage, array axes, software versions and SHA-256 hashes of the inputs. These generated artifacts and raw predictions remain outside Git. The earlier IID ACT-Q versus ACT-E audit is retained separately.
+Under `outputs/paper/bootstrap_all_predictions/`, `intervals.csv` contains per-policy and all six pairwise intervals for IID F1@5, all CL stage/task F1@5 cells and the four CL summary metrics. `bootstrap_replicates.npz` stores the per-seed draws as NumPy arrays. `summary.json` records coverage, array axes, software versions and SHA-256 hashes of the inputs. These generated artifacts and raw predictions remain outside Git. For the former standalone IID ACT-Q versus ACT-E comparison, select the IID row with policy A = ACT-Q and policy B = ACT-E.
