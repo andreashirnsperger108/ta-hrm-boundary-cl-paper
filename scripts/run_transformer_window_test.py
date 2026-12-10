@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -33,9 +34,11 @@ from ta_hrm.utils.config import load_yaml
 LOCK = Path("configs/evaluation/iid_test_locked.yaml")
 HISTORICAL = Path("outputs/final_test/iid_final_test_v1_20260807_113225/evaluations")
 OUT = Path("outputs/paper/transformer_window_test")
-VARIANTS = {"aligned": (0, 0, 0), "shifted": (128, 128, 128), "alternating": (0, 128, 0)}
+VARIANTS = {"aligned": (0, 0, 0), "shifted": (128, 128, 128), "alternating": (0, 128, 0),
+            "overlap": None}
 TRACKS = ("locked_decoder", "validation_recalibrated")
 WINDOW, BATCH, TOL = 256, 4, 5
+STRIDE, PROFILE_BATCHES, WARMUP_ROUNDS, PROFILE_ROUNDS = 128, 16, 2, 8
 TIMELINE_SHA = "c8e63f118cf5eb27e2f5e0c4c57fb6facfb902919e55860b8b0112fd3390f2a3"
 METRICS = ("f1_at_5", "recall_at_5", "edge_0_5_recall", "near_6_20_recall", "interior_recall")
 
@@ -43,6 +46,12 @@ METRICS = ("f1_at_5", "recall_at_5", "edge_0_5_recall", "near_6_20_recall", "int
 def require(condition, msg):
     if not condition:
         raise ValueError(msg)
+
+
+def variant_spec():
+    return {name: list(offsets) if offsets is not None else {
+        "window": WINDOW, "stride": STRIDE, "fusion": "mean_attention_before_residual"
+    } for name, offsets in VARIANTS.items()}
 
 
 def shifted_layer(layer, x, mask, offset):
@@ -53,6 +62,42 @@ def shifted_layer(layer, x, mask, offset):
     return shifted[:, offset:, :]
 
 
+def overlapping_attention(layer, x, mask):
+    """Run half-stride attention and average only valid copies of each frame."""
+    batch, length, dim = x.shape
+    windows = 1 + max(0, length - WINDOW + STRIDE - 1) // STRIDE
+    tail = WINDOW + STRIDE * (windows - 1) - length
+    states = pad(x, (0, 0, 0, tail)).unfold(1, WINDOW, STRIDE).transpose(-1, -2)
+    window_masks = pad(mask, (0, tail), value=False).unfold(1, WINDOW, STRIDE)
+    starts = torch.arange(windows, device=x.device) * STRIDE
+    # Do not add a trailing window when the previous one already covers the sequence.
+    # CompMo batches contain contiguous valid prefixes followed by padding.
+    active = (starts == 0) | (starts + WINDOW - STRIDE < mask.sum(dim=1, keepdim=True))
+    window_masks = window_masks & active.unsqueeze(-1)
+    valid = window_masks.reshape(-1, WINDOW)
+    padding_only = ~valid.any(dim=1)
+    safe = valid.clone()
+    safe[:, 0] |= padding_only
+    normed = layer.attn_norm(states.reshape(-1, WINDOW, dim))
+    attention, _ = layer.attn(normed, normed, normed, key_padding_mask=~safe, need_weights=False)
+    attention = attention.masked_fill(~valid.unsqueeze(-1), 0).reshape(batch, windows, WINDOW, dim)
+    # Chunk j receives the first half of window j and the second half of window j-1.
+    # This avoids scatter-add and makes the reduction order explicit.
+    left = pad(attention[:, :, :STRIDE], (0, 0, 0, 0, 0, 1))
+    right = pad(attention[:, :, STRIDE:], (0, 0, 0, 0, 1, 0))
+    copies = (pad(window_masks[:, :, :STRIDE].to(torch.int8), (0, 0, 0, 1))
+              + pad(window_masks[:, :, STRIDE:].to(torch.int8), (0, 0, 1, 0)))
+    fused = (left + right) / copies.clamp_min(1).unsqueeze(-1).to(attention.dtype)
+    return fused.flatten(1, 2)[:, :length], copies.flatten(1, 2)[:, :length]
+
+
+def overlapping_layer(layer, x, mask):
+    attention, _ = overlapping_attention(layer, x, mask)
+    x = x + layer.attn_dropout(attention)
+    x = x + layer.ffn_dropout(layer.ffn(layer.ffn_norm(x)))
+    return x * mask.unsqueeze(-1)
+
+
 class WindowView(nn.Module):
     def __init__(self, backbone, variant):
         super().__init__()
@@ -61,11 +106,15 @@ class WindowView(nn.Module):
 
     def forward(self, motion, frame_mask, *, transition_mask):
         backbone = self.backbone
-        if not any(self.offsets):
+        if self.offsets == (0, 0, 0):
             return backbone(motion, frame_mask, transition_mask=transition_mask)["boundary_logits"]
         base = x = backbone.encode_motion(motion, frame_mask)
-        for layer, offset in zip(backbone.layers, self.offsets, strict=True):
-            x = shifted_layer(layer, x, frame_mask, offset)
+        if self.offsets is None:
+            for layer in backbone.layers:
+                x = overlapping_layer(layer, x, frame_mask)
+        else:
+            for layer, offset in zip(backbone.layers, self.offsets, strict=True):
+                x = shifted_layer(layer, x, frame_mask, offset)
         return backbone.decode_boundaries(base, x, x, transition_mask)["boundary_logits"]
 
 
@@ -101,7 +150,7 @@ def start(repo, data, seed, device):
     signature = {path.relative_to(repo).as_posix(): sha256_file(path) for path in fingerprint_files}
     signature[f"scripts/{Path(__file__).name}"] = sha256_file(Path(__file__))
     meta = {"seed": seed, "input_sha256": signature, "timeline_sha256": TIMELINE_SHA,
-            "variants": {k: list(v) for k, v in VARIANTS.items()}, "batch_size": BATCH,
+            "variants": variant_spec(), "batch_size": BATCH,
             "evaluation_runtime": runtime(device)}
     original = {"threshold": float(policy["threshold"]), "min_distance": int(policy["min_distance"])}
     return lock, job, ids, config, model, meta, original
@@ -121,6 +170,36 @@ def loader(data, config, split, ids=None):
 
 def inputs(batch):
     return (batch["motion"], batch["frame_mask"]), {"transition_mask": batch["transition_mask"]}
+
+
+def verify_overlap(layer, d_model, device):
+    # Compare against a literal per-sequence, per-window implementation, including
+    # lengths immediately around a window boundary and a fully padded batch row.
+    lengths = (0, 127, 256, 257, 384, 385, 530)
+    x = torch.randn(len(lengths), max(lengths), d_model, device=device)
+    mask = torch.arange(x.shape[1], device=device) < torch.tensor(lengths, device=device)[:, None]
+    actual, copies = overlapping_attention(layer, x, mask)
+    expected = torch.zeros_like(actual)
+    weights = torch.zeros_like(copies)
+    for i, length in enumerate(lengths):
+        if length == 0:
+            continue
+        start = 0
+        while True:
+            stop = min(start + WINDOW, length)
+            normed = layer.attn_norm(x[i:i+1, start:stop])
+            segment, _ = layer.attn(normed, normed, normed, need_weights=False)
+            expected[i, start:stop] += segment[0]
+            weights[i, start:stop] += 1
+            if stop == length:
+                break
+            start += STRIDE
+    torch.testing.assert_close(copies, weights, rtol=0, atol=0)
+    require(torch.equal(copies > 0, mask) and copies.max().item() == 2, "Incorrect overlap coverage")
+    torch.testing.assert_close(actual, expected / weights.clamp_min(1).unsqueeze(-1),
+                               rtol=3e-4, atol=3e-5)
+    torch.testing.assert_close(overlapping_layer(layer, x[2:3, :256], mask[2:3, :256]),
+                               layer(x[2:3, :256], mask[2:3, :256]), rtol=3e-4, atol=3e-5)
 
 
 @torch.inference_mode()
@@ -143,6 +222,7 @@ def verify(data, ids, config, model, device):
     masked = shifted_layer(layer, x, mask, 128)
     require(torch.isfinite(masked).all().item() and not torch.count_nonzero(masked[:, 200:]).item(),
             "Padding produced nonfinite or unmasked outputs")
+    verify_overlap(layer, model.config.d_model, device)
 
     for raw in loader(data, config, "val", ids[:8]):
         batch = move(raw, device)
@@ -165,7 +245,7 @@ def verify(data, ids, config, model, device):
                     bank = peak_bank(probs[i], masks[i], .20)
                     fast = decode_bank(bank, threshold, min_distance)
                     require(fast == [(int(e.transition), e.score) for e in events], "Decoder disagreement")
-    print("Verified native parity, shifted isolation, valid padding and decoder on 8 validation sequences")
+    print("Verified native parity, shifted isolation, overlap fusion, padding and decoder on 8 validation sequences")
 
 
 @torch.inference_mode()
@@ -191,6 +271,57 @@ def calibrate(data, ids, config, model, device):
         th, dist = grid[k]
         policies[name] = dict(threshold=th, min_distance=dist, val_f1_at_5=scores[k])
     return policies
+
+
+@torch.inference_mode()
+def measure_latency(views, batches, synchronize, warmups, rounds):
+    """Measure synchronized forward wall-time, with deterministic rotation of order."""
+    names = tuple(views)
+    measurements = []
+    for r in range(warmups + rounds):
+        for b, (args, kwargs) in enumerate(batches):
+            first = (r + b) % len(names)
+            for name in names[first:] + names[:first]:
+                synchronize()
+                started = time.perf_counter_ns()
+                views[name](*args, **kwargs)
+                synchronize()
+                elapsed = (time.perf_counter_ns() - started) / 1e6
+                if r >= warmups:
+                    measurements.append({"round": r - warmups, "batch": b, "variant": name,
+                                         "batch_latency_ms": elapsed})
+    return measurements
+
+
+@torch.inference_mode()
+def profile(data, config, model, device):
+    # One common list across checkpoint seeds, independent of validation scores.
+    ids = sorted(set((data / "val.txt").read_text(encoding="utf-8").split()))[:BATCH * PROFILE_BATCHES]
+    require(len(ids) == BATCH * PROFILE_BATCHES, "Incomplete profiling subset")
+    batches, batch_lengths = [], []
+    for raw in loader(data, config, "val", ids):
+        args, kwargs = inputs(raw)
+        batches.append((tuple(t.to(device) for t in args),
+                        {name: t.to(device) for name, t in kwargs.items()}))
+        batch_lengths.append(raw["frame_mask"].sum(dim=1).tolist())
+    views = {name: WindowView(model, name) for name in VARIANTS}
+    records = measure_latency(views, batches, lambda: torch.cuda.synchronize(device),
+                              WARMUP_ROUNDS, PROFILE_ROUNDS)
+    samples = {name: np.asarray([row["batch_latency_ms"] for row in records if row["variant"] == name])
+               for name in views}
+    aligned = float(np.median(samples["aligned"]))
+    return {
+        "scope": "synchronized forward-only wall time per batch with device-resident inputs",
+        "includes_decoder": False, "includes_input_transfer": False, "includes_data_loading": False,
+        "validation_ids": ids, "val_split_sha256": sha256_file(data / "val.txt"), "batch_lengths": batch_lengths,
+        "warmup_rounds": WARMUP_ROUNDS, "measured_rounds": PROFILE_ROUNDS,
+        "policies": {name: {"samples": len(ms), "mean_batch_ms": float(ms.mean()),
+                            "median_batch_ms": float(np.median(ms)), "p95_batch_ms": float(np.quantile(ms, .95)),
+                            "median_ratio_vs_aligned": float(np.median(ms)) / aligned}
+                     for name, ms in samples.items()},
+        "measurements": records,
+        "gpu_memory_mib": torch.cuda.get_device_properties(device).total_memory // (1024 ** 2),
+    }
 
 
 def edge_bin(transition, frames):
@@ -313,7 +444,7 @@ def summarize(results, output, reps, seed):
         path = directory / "sequence_counts.npz"
         result = load_json(directory / "result.json")
         require(result["seed"] == s and result["scope"] == "iid_test"
-                and result["variants"] == {k: list(v) for k, v in VARIANTS.items()}
+                and result["variants"] == variant_spec()
                 and result["sequence_counts_sha256"] == sha256_file(path), f"Invalid results for seed {s}")
         require(result["parity"]["historical_exact"],
                 f"Aligned predictions for seed {s} differ from historical run; investigate before reporting")
@@ -353,7 +484,7 @@ def summarize(results, output, reps, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("verify", "calibrate", "test", "summarize"))
+    parser.add_argument("phase", choices=("verify", "calibrate", "profile", "test", "summarize"))
     parser.add_argument("--repo-root", type=Path, default=ROOT)
     parser.add_argument("--data-root", type=Path)
     parser.add_argument("--seed", type=int, choices=SEEDS, default=42)
@@ -379,6 +510,8 @@ def main():
     data = args.data_root.resolve()
     device = torch.device(args.device)
     output = (args.output_dir or OUT / args.phase / f"seed{args.seed}").resolve()
+    if args.phase == "profile" and (device.type != "cuda" or not torch.cuda.is_available()):
+        parser.error("Profiling requires a CUDA device; CPU checks are not comparable")
     if args.phase == "test":
         if not (args.allow_test and device.type == "cuda" and args.calibration and args.calibration_sha256):
             parser.error("Test requires CUDA, --allow-test, --calibration and its saved --calibration-sha256")
@@ -396,6 +529,12 @@ def main():
         write_json(path, {**meta, "original": original, "policies": policies,
                           "validation_sequences": len(ids), "val_split_sha256": sha256_file(data / "val.txt")})
         print(f"{sha256_file(path)}  {path}")
+    elif args.phase == "profile":
+        results = profile(data, config, model, device)
+        output.mkdir(parents=True, exist_ok=False)
+        path = output / "profile.json"
+        write_json(path, {**meta, **results})
+        print(path)
     else:
         require(sha256_file(data / "val.txt") == load_json(args.calibration)["val_split_sha256"],
                 "Validation split differs from calibration")
