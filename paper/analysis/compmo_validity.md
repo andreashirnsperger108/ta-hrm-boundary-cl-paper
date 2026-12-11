@@ -1,5 +1,13 @@
 # CompMo validity audit
 
+## Rebuild the paper's signed-offset figure
+
+With the project's `figures` dependencies installed, run from the paper repository root:
+
+`python scripts/generate_thesis_figures.py --paper-offset-only --output-dir outputs/paper/figures_rebuilt`
+
+This reads the pooled IID rows of `offset_histogram.csv` and writes `iid_signed_offsets.pdf` without changing the manuscript copy or rebuilding the other figures. Use `--offset-histogram` to point to a different audit output.
+
 This post-hoc audit addresses reference spacing, temporal localization offsets, identifiable source-clip overlap, and possible motion discontinuities around annotated boundaries. It does not run inference, change the splits, or recalibrate any policy.
 
 ## Reproduce the audit

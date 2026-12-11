@@ -1,4 +1,4 @@
-"""Generate every thesis figure from versioned, curated experiment results.
+"""Generate thesis figures and the paper's signed-offset figure.
 
 The four architecture overviews, twelve empirical charts/matrices used in the
 thesis, and two additional diagnostic charts are rendered deterministically by
@@ -6,7 +6,9 @@ this single script.
 """
 
 import argparse
+import csv
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,7 @@ from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = ROOT / "outputs/reports/figures_ueberarbeitet"
+DEFAULT_OFFSET_HISTOGRAM = ROOT / "outputs/paper/compmo_validity/offset_histogram.csv"
 ORDER = ["Fixed TA-HRM", "ACT Best Quality", "ACT Compute-efficient", "Transformer"]
 SHORT = ["Fixed\nTA-HRM", "ACT-Q", "ACT-E", "Trans-\nformer"]
 COLORS = ["#4477AA", "#009E9A", "#228833", "#AA5577"]
@@ -564,6 +567,81 @@ def matrices() -> None:
     )
 
 
+def paper_iid_signed_offsets(source: Path, target: Path) -> None:
+    """Reproduce the vector figure included in paper/figures from audit counts."""
+    import reportlab
+    from reportlab.lib import colors
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    names = ("Fixed TA-HRM", "ACT-Q", "ACT-E", "Transformer")
+    counts: dict[str, dict[int, int]] = {name: {} for name in names}
+    with source.open(newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            if (row["regime"], row["scope"], row["seed"]) != ("IID", "all", "pooled"):
+                continue
+            policy = row["policy"]
+            offset = float(row["signed_offset_frames"])
+            count = int(row["count"])
+            if policy not in counts or not offset.is_integer() or offset in counts[policy] or count <= 0:
+                raise ValueError(f"Unexpected IID pooled offset row: {row}")
+            counts[policy][int(offset)] = count
+    if any(set(values) != set(range(-5, 6)) for values in counts.values()):
+        raise ValueError("Expected complete IID pooled counts at each offset from -5 to +5")
+
+    if target.exists():
+        raise FileExistsError(f"Choose a fresh output directory: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    vera = Path(reportlab.__file__).parent / "fonts" / "Vera.ttf"
+    pdfmetrics.registerFont(TTFont("PlotSans", str(vera)))
+    c = canvas.Canvas(str(target), pagesize=(436, 200), invariant=1, initialFontName="PlotSans")
+    c.setTitle("Signed offsets of matched IID boundaries")
+    palette = ("#245785", "#A33A29", "#378052", "#222222")
+    left, bottom, width, height = 50, 38, 364, 111
+
+    def xy(offset, share):
+        return left + (offset + 5) * width / 10, bottom + (math.log10(share) + 2.4) * height / 4.4
+
+    c.setFont("PlotSans", 9)
+    for level in (.01, .1, 1, 10, 100):
+        _, y = xy(0, level)
+        c.setStrokeColor(colors.HexColor("#DDDDDD"))
+        c.line(left, y, left + width, y)
+        c.setFillColor(colors.black)
+        c.drawRightString(left - 7, y - 3, f"{level:g}")
+    for offset in range(-5, 6):
+        x, _ = xy(offset, 1)
+        c.drawCentredString(x, bottom - 13, str(offset))
+    c.drawCentredString(left + width / 2, 9, "Predicted minus reference transition (frames)")
+    c.saveState()
+    c.translate(12, bottom + height / 2)
+    c.rotate(90)
+    c.drawCentredString(0, 0, "Matched detections (%)")
+    c.restoreState()
+
+    for i, (name, color) in enumerate(zip(names, palette, strict=True)):
+        shade = colors.HexColor(color)
+        c.setStrokeColor(shade)
+        c.setFillColor(shade)
+        c.setLineWidth(1.05)
+        c.setDash(([], [4, 2], [1, 2], [6, 2, 1, 2])[i])
+        values = counts[name]
+        total = sum(values.values())
+        points = [xy(offset, count * 100 / total) for offset, count in sorted(values.items())]
+        path = c.beginPath()
+        path.moveTo(*points[0])
+        for point in points[1:]:
+            path.lineTo(*point)
+        c.drawPath(path)
+        x = 33 + 103 * i
+        c.line(x, 176, x + 17, 176)
+        c.setFillColor(colors.black)
+        c.drawString(x + 21, 173, name)
+    c.showPage()
+    c.save()
+
+
 def parse_args() -> argparse.Namespace:
     """Read the optional output directory for all PNG/PDF exports."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -571,13 +649,24 @@ def parse_args() -> argparse.Namespace:
         "--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR,
         help="Directory for generated PNG, PDF and manifests",
     )
+    parser.add_argument("--paper-offset-only", action="store_true", help="Render only the paper offset PDF")
+    parser.add_argument(
+        "--offset-histogram", type=Path, default=DEFAULT_OFFSET_HISTOGRAM,
+        help="CompMo validity audit offset histogram used with --paper-offset-only",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     """Build every thesis figure and the two supplementary IID diagnostics."""
     global OUT
-    OUT = parse_args().output_dir.resolve()
+    args = parse_args()
+    OUT = args.output_dir.resolve()
+    if args.paper_offset_only:
+        target = OUT / "iid_signed_offsets.pdf"
+        paper_iid_signed_offsets(args.offset_histogram, target)
+        print(target)
+        return
     architectures()
     iid_figures()
     cl_figures()
