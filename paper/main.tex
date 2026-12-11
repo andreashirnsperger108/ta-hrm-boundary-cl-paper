@@ -15,7 +15,8 @@
 
 \usepackage[hidelinks]{hyperref}
 \urlstyle{same}
-\hypersetup{pdftitle={HRM-Inspired Motion Boundary Detection: An Empirical Study of Continual Learning and Early Exit},pdfauthor={Andreas Hirnsperger and Bertram Taetz}}
+\newcommand{\papertitle}{Motion Boundary Detection with Pooled Global Context: Early Exit and Continual Learning on CompMo}
+\hypersetup{pdftitle={\papertitle},pdfauthor={Andreas Hirnsperger and Bertram Taetz}}
 \usepackage[capitalize,noabbrev]{cleveref}
 \usepackage{enumitem}
 \setlength{\textfloatsep}{14pt plus 3pt minus 2pt}
@@ -69,7 +70,7 @@
   {\normalfont\normalsize\bfseries}}
 \makeatother
 \renewenvironment{abstract}{\begin{list}{}{\setlength{\leftmargin}{0.35in}\setlength{\rightmargin}{0.35in}}\item[]\begin{center}\large\textsc{Abstract}\end{center}\vspace{2pt}\normalsize}{\end{list}\vspace{0pt}}
-\title{HRM-Inspired Motion Boundary Detection: An Empirical Study of Continual Learning and Early Exit}
+\title{\papertitle}
 \author{Andreas Hirnsperger \and Bertram Taetz}
 \date{}
 \makeatletter
@@ -82,9 +83,8 @@
 \begin{center}
 \vspace*{10pt}
 {\fontsize{17}{21}\selectfont\bfseries
-HRM-Inspired Motion Boundary Detection:\\[2pt]
-An Empirical Study of Continual Learning\\[2pt]
-and Early Exit\par}
+Motion Boundary Detection with Pooled Global Context:\\[2pt]
+Early Exit and Continual Learning on CompMo\par}
 \vspace{22pt}
 {\normalsize
 \textbf{Andreas Hirnsperger}\textsuperscript{1,2,*}
@@ -113,7 +113,7 @@ Wiener Neustadt, Austria
 \vspace{0pt}
 
 \begin{abstract}
-Semantic boundary detection in 3D motion requires sensitivity to local changes and access to temporal context. We study TA-HRM, an HRM-inspired fast--slow architecture, with fixed-depth inference and a separately trained early-exit controller. A local-attention Transformer provides an implementation reference. Evaluation on CompMo separates independent and identically distributed (IID) full-sequence boundary detection, continual learning (CL) over four shared-output semantic partitions with annotation-defined boundary-localization regions, and standardized GPU profiling. Checkpoints and inference policies are selected on validation data before locked testing. Across three seeds, TA-HRM variants attain IID F1@5 of 0.9541--0.9570 and final continual macro-F1@5 of 0.9470--0.9536; the Transformer attains 0.8096 and 0.9209, respectively. A validation-selected one-cycle exit reduces continual-profile batch latency by 51.7\% and profiler-estimated FLOPs by 64.9\% relative to Fixed TA-HRM; its final CL macro-F1@5 is 0.0066 lower than that of the separately trained Fixed model. This operating point is effectively fixed, rather than input-adaptive. An exploratory analysis of saved predictions identifies lower Transformer recall near local-attention edges; a replacement calculation corresponds to 5.6\% of the overall recall gap. The results establish an efficient early-exit operating point and limited forgetting within this shared-output trajectory. They do not isolate the effects of global pooled context, recurrence, weight sharing, or optimization. Code, protocols, and curated results are publicly available.
+We study TA-HRM, a fast--slow architecture with pooled global attention for detecting semantic boundaries in 3D motion. On CompMo, a fixed one-cycle exit was fastest on the same multidepth-supervised backbone and nearly matched the best deployable test F1@5 in both full-sequence and final-stage continual evaluation. Neither the learned controller nor a confidence rule showed a clear F1 gain over one cycle in paired test-sequence resampling. With frozen weights and the same decoder, overlapping attention windows improved the local Transformer from 0.8096 to 0.8162 IID F1@5 and raised recall near the original window edges, at about 31\% higher forward latency. This accounts for only a small fraction of its gap to TA-HRM and does not isolate a recurrence or global-context benefit. In shared-output domain-incremental evaluation, the window midpoint alone achieved 0.400 macro-F1@5, highlighting a positional prior in the annotation-defined task.
 \end{abstract}
 
 \section{Introduction}
@@ -125,9 +125,9 @@ We investigate these issues through three linked evaluations: IID localization, 
 
 Our contributions are:
 \begin{enumerate}
-  \item An HRM-inspired motion-boundary architecture and a 386-parameter controller for selecting one to three recurrent cycles.
-  \item A validation-locked evaluation under IID and shared-output sequential learning, with complete performance matrices and explicit separation of their evaluation units.
-  \item Standardized inference profiles and an exploratory analysis of local-attention edges that examines one possible explanation of the architecture gap.
+  \item A fast--slow motion-boundary architecture with pooled global attention and a frozen-backbone comparison of fixed, learned, confidence-based, and reference-informed exits.
+  \item Separate full-sequence IID and shared-output domain-incremental evaluations, with a geometry-only center prior and an audit of dataset provenance and localization.
+  \item A frozen Transformer window-layout ablation and paired test-sequence uncertainty estimates that distinguish evaluation noise from variability across training runs.
 \end{enumerate}
 This is an empirical system comparison rather than a component ablation. All models predict boundaries, not action labels or captions, and receive no task identity. The sequential experiment measures behavior without a dedicated forgetting-mitigation mechanism. The resulting claims concern the specified dataset, task construction, and inference workload.
 
@@ -135,13 +135,19 @@ This is an empirical system comparison rather than a component ablation. All mod
 \paragraph{Motion boundaries.}
 Temporal boundaries are studied in generic video event segmentation \cite{shou2021} and in skeleton-based action segmentation, where spatial joint structure and long-range temporal dynamics are both important \cite{filtjens2022}. Motion resources such as BABEL provide frame-aligned actions, overlaps, and explicit transitions \cite{punnakkal2021}, while HumanML3D broadens text--motion coverage \cite{guo2022}. Dense Motion Captioning requires both temporal localization and natural-language description of multiple actions within longer sequences \cite{xu2025}. CompMo was introduced to address the lack of richly segmented complex motions. Our work isolates its localization component: all models predict transition probabilities between adjacent frames, not captions.
 
-\paragraph{Recurrent computation.}
+\paragraph{Temporal segmentation and localization.}
+MS-TCN refines framewise action labels with multistage temporal convolutions \cite{mstcn2019}; ASFormer uses local connectivity and attention-based refinement for action segmentation \cite{asformer2021}. ActionFormer combines multiscale features and local self-attention to localize and classify action intervals \cite{actionformer2022}. These systems illustrate alternatives for organizing temporal context, but their action-label or interval objectives and benchmarks are not direct comparisons with class-agnostic boundary scoring on CompMo.
+
+\paragraph{Recurrent and adaptive computation.}
+Universal Transformers recur over depth with shared transformations \cite{universal2019}; Depth-Adaptive Transformer instead exits at different layers \cite{elbayad2020}. CALM uses confidence to allocate depth during language generation \cite{calm2022}. Our confidence reference makes one decision per motion input using a boundary probability, rather than a per-token language-model criterion.
 HRM uses coupled modules operating at different update rates \cite{wang2025}. We retain the fast--slow principle but replace discrete reasoning outputs with a dense temporal head and add motion-specific feature extraction. Adaptive Computation Time (ACT) allows input-dependent recurrent updates \cite{graves2016}. Early-exit networks and learned halting distributions offer related but distinct mechanisms \cite{branchynet2016,banino2021}. Our controller selects among complete TA-HRM cycles using a separately trained halt/continue head; it is ACT-inspired, not an implementation of Graves's original differentiable halting objective. We retain the implementation's name ``Q-head'' for this halt/continue classifier; it is trained by supervised cross-entropy against oracle actions, not by Q-learning.
 
 Independent analysis by the ARC Prize team emphasizes that refinement during training and data augmentation, rather than the hierarchical module structure alone, drive substantial parts of HRM's ARC-AGI performance \cite{arc2025}. Tiny Recursive Model (TRM) explores a simpler recursive architecture \cite{trm2025}. These results motivate caution about attributing gains to hierarchy or depth. They concern discrete reasoning benchmarks, however, and do not establish the contribution of pooled global context in motion-boundary detection.
 
 \paragraph{Continual learning.}
 Sequential optimization can overwrite earlier representations, producing catastrophic interference \cite{mccloskey1989,parisi2019}. Continual-learning surveys organize the field around stability--plasticity, transfer, and resource constraints \cite{delange2021,wang2024survey}; domain-specific benchmarks show that these concerns also apply to human-activity signals \cite{jha2021}. Continual-learning work distinguishes task-, domain-, and class-incremental settings \cite{vandeven2022}. Forgetting, backward transfer (BWT), and forward transfer (FWT) summarize different aspects of a full performance matrix \cite{lopezpaz2017,diazrodriguez2018}. We deliberately disable replay, regularization, distillation, and model expansion: the goal is to measure untreated architectural behavior, not to propose a new mitigation algorithm.
+
+Architecture can change the stability--plasticity trade-off in continual learning \cite{mirzadeh2022}; this motivates architecture controls rather than attributing low forgetting in a single trajectory to the recurrence mechanism.
 
 \section{Method}
 \subsection{Input representation and boundary targets}
@@ -217,7 +223,7 @@ The controlled non-hierarchical baseline replaces the recurrent core with three 
 \begin{equation}
 \operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_h}}+A_w\right)V,
 \end{equation}
-where $(A_w)_{ij}=0$ within the same valid local window and $-\infty$ otherwise. The model uses six heads, feed-forward width 768, dropout 0.1, and 2,341,441 parameters. Input features, stem dimension, boundary loss, decoder calibration, and nominal epoch budget are shared with the recurrent models. Local windows are shared with TA-HRM's fast path, but the Transformer has no separate global slow path. The shared stem and transition transformations allow local communication across window edges; this does not provide unrestricted global attention. No independent Transformer hyperparameter search or global/overlapping-window ablation was performed. Sequential supervision also entails different numbers of optimizer updates, so equal epoch budgets do not imply equal training compute.
+where $(A_w)_{ij}=0$ within the same valid local window and $-\infty$ otherwise. The model uses six heads, feed-forward width 768, dropout 0.1, and 2,341,441 parameters. Input features, stem dimension, boundary loss, decoder search, and nominal epoch budget are shared with the recurrent models. Local windows are shared with TA-HRM's fast path, but the Transformer has no separate global slow path. The shared stem and transition transformations permit limited cross-window communication. The frozen window-layout diagnostic changes attention partitions at inference only; neither a global-path Transformer nor independent Transformer tuning was evaluated. Equal epoch budgets do not imply equal training compute.
 
 \begin{figure}[tp]
 \centering
@@ -252,7 +258,7 @@ Seeds & 42, 123, 456 \\
 
 \subsection{IID protocol}
 \Cref{tab:config} summarizes the architecture and training settings.
-For every seed, models use 20,000 training and 2,500 validation sequences. IID training uses crops of at most 512 frames, whereas validation for checkpoint selection, decoder calibration, and final IID testing use uncropped sequences. The best checkpoint is selected by validation F1@5 using a common working decoder ($\tau=0.45$, $d_{\min}=30$). Only after training, the checkpoint is calibrated on validation data with thresholds 0.20--0.90 in increments of 0.05 and distances $\{5,10,15,20,30\}$. ACT additionally sweeps halt thresholds 0.05--0.95 and repeats decoder calibration for each halt value. Checkpoints, split hashes, policies, and test-access state are locked before evaluating 6,000 test sequences per model-policy and seed.
+For every seed, models use 20,000 training and 2,500 validation sequences. IID training uses crops of at most 512 frames, whereas validation for checkpoint selection and decoder calibration and final IID testing use uncropped sequences. The best checkpoint is selected by validation F1@5 using a common working decoder ($\tau=0.45$, $d_{\min}=30$). The final decoder (and, for ACT, halt threshold) is calibrated on validation before testing on 6,000 sequences per model-policy and seed. See \cref{app:repro} for the selection grid and provenance.
 
 Across the complete 60,000-sequence CompMo release, the median sequence length is 782 frames and the 95th percentile is 1,408 frames. For the 6,000-sequence IID test split, the corresponding values are 788 and 1,420 frames. These statistics describe the original sequence lengths before training-time cropping.
 
@@ -261,7 +267,7 @@ We form four semantic tasks according to the action beginning immediately after 
 
 Models are optimized naively in the fixed order above without replay or other mitigation. We store an untrained stage-0 model and a checkpoint after each task. Policies are selected using final-stage validation data for each model and seed. For TA-HRM-ACT, we retain both ACT-Q and ACT-E. Each selected policy is applied unchanged to all cells of its corresponding test trajectory. The resulting metrics are therefore conditional on a retrospective validation policy rather than an online policy available at each historical stage. The locked test evaluation contains 5 stages $\times$ 4 tasks $\times$ 12 model-policy/seed combinations = 240 cells and 347,160 stored sequence predictions.
 
-This is sequential learning over semantic partitions of the same boundary-detection problem with shared output. Task phases are known to the runner but task IDs neither enter the network nor select output heads. We therefore distinguish this task-IL-like protocol from classical multi-head Task-IL; its shared output and common feature space are closer to a domain-incremental formulation. Each CL instance is centered on one designated reference boundary; the surrounding context can contain other transitions. The locked evaluation uses the instance-specific target and mask, not an IID full-sequence target set. Consequently, IID and CL F1 values are not directly comparable.
+This is a domain-incremental protocol over semantic partitions with a shared boundary output. Task phases are known to the runner, but task IDs neither enter the network nor select output heads. Each CL instance is cropped around a designated boundary, subject to sequence limits; neighboring transitions can remain visible. The CL evaluation uses the designated target and its mask rather than all boundaries in the sequence. Consequently, IID and CL F1 values are not directly comparable.
 
 Reference annotations determine both the CL input window and the search region for the decoder. The decoder searches only within the target boundary's temporal cell, delimited by the midpoints to neighboring reference boundaries, or by the sequence limits when a neighbor is absent. Other transitions may remain visible as input context but are not evaluation targets. The CL test therefore measures boundary localization within an annotation-defined region rather than unrestricted detection across the full sequence.
 
@@ -275,11 +281,13 @@ Let $R_{i,j}$ denote F1@5 on task $j$ after training through task $i$, with $K=4
 FWT is reported for protocol completeness but interpreted descriptively because it depends strongly on random stage-0 performance and task similarity.
 
 \subsection{Compute profiling and statistics}
-Profiling uses one NVIDIA GeForce RTX~4090 (24~GB), batch 4, and 512-frame inputs. For every final seed-policy checkpoint, 50 warm-up iterations precede 200 synchronized timed forward passes on the same validation batch. Its identity is recorded in the profiling artifacts, with input-tensor hashes retained where available. A separate forward pass is profiled with \texttt{torch.profiler} using \texttt{with\_flops=True}; reported FLOPs are the sum of the profiler's nonzero operator estimates per batch. We report model-forward latency, sequences/s, profiler-estimated FLOPs, peak allocated GPU memory, parameters, and mean high-level cycles; data loading, event decoding, and serialization are excluded. All cross-seed aggregates are arithmetic means $\pm$ sample standard deviations. Dataset membership is fixed across seeds: all IID runs use the same training, validation, and test sequences, and all CL runs use the same task manifests and task order. The run seeds 42, 123, and 456 control random initialization, training-example order, training-window selection or displacement, and dropout. CL manifest construction uses a separate fixed seed of 42. With three training replicates on fixed data, dispersion is descriptive; we make no significance claims. The evaluated sequences and CL instances are not additional independent training replicates.
+The original RTX~4090 profiles use a fixed validation batch of four 512-frame inputs; the supplementary early-exit and window profiles use the workloads stated in their respective captions. Times exclude data loading, transfer, event decoding, and serialization. Profiler-estimated FLOPs cover supported operators only. Seed means and sample SDs are descriptive.
+
+We also report marginal paired 95\% percentile bootstrap intervals from 20,000 sequence resamples. Within each draw the same sequences are used for all compared policies and seeds. In CL we resample separately within each task, keeping windows from a sequence together, then give tasks equal weight. We recompute the metrics and contrast within each draw and average seeds equally. These intervals describe test-set sampling uncertainty conditional on the three fitted seeds; they do not capture training variability, adjust for multiple comparisons, or establish equivalence.
 
 \section{Results}
 \subsection{IID boundary detection}
-\Cref{tab:iid} shows that all evaluated TA-HRM policies attain substantially higher IID F1@5 than the implemented Transformer baseline. \actq{} achieves the highest F1@5 (\meanstd{0.9570}{0.0019}); its absolute advantage over fixed \tahrm{} is 0.0029 and is reported descriptively across the three seeds. \acte{} retains essentially the same IID F1 as \actq. The separation between model families remains across tolerances (\cref{fig:iidtol}); the large improvement from zero to one-frame tolerance indicates that many residual errors are small temporal offsets.
+\Cref{tab:iid} shows higher IID F1@5 for the evaluated TA-HRM policies than for the implemented Transformer. \actq{} exceeds the separately trained Fixed \tahrm{} by 0.00288 (paired 95\% CI [0.00232, 0.00344]). This cross-backbone comparison does not isolate the controller. The difference between \actq{} and a fixed one-cycle exit on the same backbone is examined below. The family separation persists across temporal tolerances (\cref{fig:iidtol}).
 
 \begin{table}[!htbp]
 \centering
@@ -315,7 +323,9 @@ Transformer & 0.8096$\pm$0.0085 & 0.7472$\pm$0.0206 & 2.341M \\
 The quality-oriented ACT policy assigns 55.97\% of IID test sequences to one, 37.17\% to two, and 6.86\% to three cycles (sequence-weighted mean 1.509; \cref{fig:iidtol}). The seed-policy mean measured in compute profiling is \meanstd{1.58}{0.52}; the two summaries use different aggregation units and are not interchangeable.
 
 \subsection{Semantically partitioned CL}
-Fixed \tahrm{} has the largest observed mean final macro-F1@5 (\meanstd{0.9536}{0.0060}); \actq{} and \acte{} trail by 0.0055 and 0.0066, respectively (\cref{tab:cl,fig:cl}). All variants show low forgetting and positive BWT. The Transformer's especially low forgetting (0.0013) must be read together with its much lower diagonal baseline, high positive BWT, and lower final quality: later tasks improve initially weaker representations. Its lower forgetting value therefore does not, by itself, establish superior retention at comparable boundary-detection quality.
+Fixed \tahrm{} has the highest observed final macro-F1@5 (\meanstd{0.9536}{0.0060}). Fixed minus \actq{} is 0.00550 (paired 95\% CI [0.00236, 0.00861]) and Fixed minus \acte{} is 0.00655 ([0.00334, 0.00979]); these policies use separately trained backbones from Fixed \tahrm{} (\cref{tab:cl,fig:cl}). Low forgetting and positive BWT describe this trajectory, not architecture-specific resistance to forgetting. The Transformer's small forgetting is accompanied by a weaker early diagonal and lower final quality.
+
+A geometry-only reference predicts one transition at the integer midpoint of each unpadded window, without motion features, task identity, or access to the decoder's annotation-defined cell. Its final macro-F1@5 is 0.4000 (95\% CI [0.3865, 0.4137]); the four trained policies achieve 0.9209--0.9536 on the same windows. Paired improvements range from 0.5210 for the Transformer ([0.5063, 0.5353]) to 0.5536 for Fixed \tahrm{} ([0.5393, 0.5676]). This measures the positional prior from window construction, not the causal contribution of the decoder mask or the source of BWT.
 
 \begin{table}[!htbp]
 \centering
@@ -378,9 +388,35 @@ CL & Transformer & 3.427$\pm$0.076 & 1167.7$\pm$26.2 & 10.288 & 56.8 & -- \\
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\textwidth]{figures/quality_latency.pdf}
-\caption{Mean quality versus model-forward batch latency; error bars show sample SD across three seeds on each axis. IID and CL panels use different evaluation units and are not a paired comparison across regimes.}
+\caption{Original system-level quality versus model-forward batch latency, including separately trained backbones. Error bars are seed SDs, not confidence intervals. The matched-backbone exit comparison is in \cref{tab:frozenexit}; IID and CL use different evaluation units.}
 \label{fig:tradeoff}
 \end{figure}
+
+\subsection{Early exit on the same backbone}
+We hold the ACT backbone fixed within each seed and regime. Each fixed depth has its own decoder selected on validation. The confidence baseline stops when the maximum valid boundary probability reaches a validation-selected cutoff, or at cycle three. The oracle uses references to pick one of the three fixed outputs for each input so as to maximize pooled micro-F1 (within each CL task before macro-averaging). It is a ceiling for these decoded outputs only, not a deployable policy. The latency runs execute the actual selected depths, rather than computing all three cycles and discarding later outputs.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Frozen ACT backbone on IID and final-stage CL. F1@5 and forward milliseconds per batch are means over three seeds. Latency uses four validation inputs padded to 512 frames on an RTX~4090. The reference-informed oracle has no operational latency.}
+\label{tab:frozenexit}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{IID} & \multicolumn{2}{c}{Final CL}\\
+Policy & F1@5 & ms/batch & F1@5 & ms/batch\\
+\midrule
+Fixed 1 & 0.95688 & 4.60 & 0.94700 & 4.60\\
+Fixed 2 & 0.95500 & 8.04 & 0.94837 & 8.07\\
+Fixed 3 & 0.95416 & 11.51 & 0.94812 & 11.55\\
+\actq & 0.95703 & 8.46 & 0.94806 & 11.45\\
+\acte & 0.95688 & 5.60 & 0.94700 & 5.67\\
+Confidence & 0.95690 & 7.48 & 0.94805 & 12.81\\
+Oracle & 0.96319 & -- & 0.95629 & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One cycle was the fastest measured option and matched \acte{} in both regimes. Relative to one cycle, \actq{} gained 0.00015 on IID and 0.00106 on CL; the confidence rule gained 0.00002 and 0.00105. All four paired intervals include zero (\cref{tab:exitci}). The oracle gains of 0.00632 and 0.00928 show some room for better depth selection, but neither tested adaptive rule demonstrates a clear gain. This is evidence for inexpensive early inference from a multidepth-supervised backbone, not evidence that a learned input-dependent controller is necessary or that one-cycle training would suffice.
 
 \subsection{Exploratory analysis of attention-window edges}
 After the locked primary evaluation, we analyzed saved IID predictions without changing checkpoints, decoder calibration, or training. This secondary analysis was not a pre-specified confirmatory test. For a zero-based transition index $b$ between frames $b$ and $b+1$, distance to a 256-frame window edge is
@@ -409,8 +445,44 @@ The Transformer shows lower recall near edges, whereas fixed TA-HRM does not sho
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.45\linewidth]{figures/window_edges.pdf}
-\caption{Exploratory recall stratification of unchanged IID predictions. Error bars show sample SD across three seeds, not confidence intervals.}
+\caption{Exploratory periodic-edge stratification of unchanged IID predictions. Error bars show sample SD across three seeds. The frozen window-layout diagnostic in \cref{tab:windowtest} uses only internal reference edges and does not reuse this figure as an intervention result.}
 \label{fig:edge}
+\end{figure}
+
+\subsection{Frozen Transformer window-layout diagnostic}
+On the three original IID checkpoints, we compare the original 256-frame grid, a shift of 128 frames in all three attention blocks, an alternating $0/128/0$ grid, and within-block overlap (256-frame windows at stride 128). Overlap averages valid attention outputs for each frame before the residual and feed-forward sublayer. There is no wraparound or change to weights, input positions, or model training. The original grid exactly reproduces the retained test predictions. The primary comparison holds each seed's original decoder fixed; a sensitivity analysis recalibrates each variant on validation only. All variants use the same reference bins, measured from the nearest \emph{internal} edge of the original grid.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Frozen Transformer with the original decoder. Edge recall is recall@5 for the 999 references within five frames of an original internal edge. Batch times are means of the seed medians on the same full-length validation batches of four.}
+\label{tab:windowtest}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Grid & IID F1@5 & Edge recall & ms/batch\\
+\midrule
+Original & 0.80964 & 0.66700 & 3.82\\
+Shifted & 0.79213 & 0.69403 & 3.98\\
+Alternating & 0.76907 & 0.67768 & 3.87\\
+Overlapping & 0.81620 & 0.70537 & 4.99\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Overlap improved F1@5 by 0.00656 (paired 95\% CI [0.00516, 0.00797]) and recall at the original edges by 3.84 percentage points ([2.64, 5.05]). Recall also improved away from the edges (above 20 frames: +1.58 points [1.41, 1.75]). With variant-specific validation calibration, the improvements persisted: +0.00800 F1@5 ([0.00663, 0.00941]) and +1.97 points at the edges ([0.79, 3.15]). Shifting increased recall at old edges with a fixed decoder but reduced overall F1; its edge gain disappeared after recalibration. Alternating reduced overall F1 under both decoders. Overlap raised forward time by about 31\%; the comparison is not compute-matched.
+
+\subsection{CompMo validity checks}
+We use CompMo's released composite sequences and splits without reassembling source clips. Composite sequence IDs do not overlap across the released splits, but identifiable clip IDs in the timeline metadata do. After grouping mirror variants, the released train and test splits share 2,477 source IDs. In the actual IID training memberships, 5,033 of 6,000 test sequences contain at least one identified source also seen in training (4,889 of 5,786 windows for CL). Unknown sources cannot be audited. This is shared provenance, not duplicate complete sequences or a quantified inflation of the score.
+
+Of 24,014 consecutive IID reference pairs, 373 (in 353 sequences) are strictly less than 30 frames apart. In CL, 122 of 5,786 targets have such a neighbor inside the crop, but the neighbor is not a second target for the cell-restricted decoder. These counts indicate possible competition at the 30-frame working distance, not a hard recall bound: final decoders can use shorter distances and matching allows $\pm5$ frames. For matched IID detections the median signed offset is zero for all policies; the central 90\% runs from $-1$ to $+1$ frame, and mean absolute offsets range from 0.44 to 0.51 frames. Missed targets and false alarms are not included in the offset distribution.
+
+The offset plot in \cref{fig:offsets} reports the full signed distribution among matches. As an exploratory stitching probe, we compare root displacement and root-relative joint second differences at annotated boundaries with nearby nonboundary controls on the same sequence. In 30,004 eligible IID comparisons the boundary measure exceeds its paired control in 33.8\% and 37.2\%, respectively. Neither measure shows systematically larger jumps at boundaries; lower local motion may itself be informative. The probe does not distinguish an assembly cue from a genuine action transition or establish what the detector uses.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.93\linewidth]{figures/iid_signed_offsets.pdf}
+\caption{Signed temporal offsets for matched IID detections, pooled over three seeds and normalized within policy. Negative values are early predictions. The vertical axis is logarithmic so rare offsets remain visible; unmatched predictions and references are excluded.}
+\label{fig:offsets}
 \end{figure}
 
 \FloatBarrier
@@ -418,39 +490,61 @@ The Transformer shows lower recall near edges, whereas fixed TA-HRM does not sho
 \subsection{Architecture comparison}
 TA-HRM variants reach IID F1@5 around 0.95, compared with 0.81 for the implemented local Transformer. The separation is large relative to the observed initialization dispersion, but this is not a causal identification of a recurrence benefit. The architectures differ simultaneously in global pooled context, fast--slow coupling, weight sharing, recurrence, and intermediate supervision. In particular, both have 256-frame local attention, while only TA-HRM includes a global slow path. That path can transmit cross-window information and is a plausible contributor, not a tested explanation.
 
-The edge analysis makes a narrow alternative explanation more explicit: in the retained predictions, poor recall near window edges alone is too localized to account for the overall gap under the stated replacement calculation. It neither proves that global context causes the gap nor excludes interactions with boundary density, semantic difficulty, sequence position, or decoder choices. A global or overlapping-window Transformer, together with a TA-HRM variant without global slow attention, would be needed to isolate that factor. No such ablation is reported.
+The frozen window diagnostic supports a role for window layout, but even the recalibrated overlap variant reaches 0.8176 versus 0.9541 for Fixed \tahrm{}. A model with a comparable pooled global path but no recurrence, a TA-HRM control without global slow attention, and independent tuning, including learning rate and gradient clipping, are needed to separate these effects. The original profiles use about 10.3 GFLOPs for the Transformer versus 23.5 for Fixed \tahrm{}; the budget is not matched. Low early Transformer CL scores are consistent with underoptimization but do not diagnose it.
 
 The baseline is a controlled implementation reference, not a separately tuned state-of-the-art system. Shared width, preprocessing, and decoder search control parts of the pipeline, but parameter counts, context, and optimization opportunities remain different. In CL, Fixed \tahrm{} and TA-HRM-ACT also use separately trained backbones with different gradient-clipping thresholds (0.25 and 1.0, respectively). Their final-quality difference therefore combines backbone-training and inference-policy differences rather than isolating an early-exit effect. Temporal convolutional networks (TCNs) \cite{lea2017}, bidirectional gated recurrent units (BiGRUs), and global-attention Transformers would provide additional baselines. Published CompMo captioning scores are not directly comparable because they jointly assess localization and language generation. The observed gap therefore supports a comparison of these implemented systems, not a general ranking of recurrent and attention-based architectures.
 
 \subsection{Early exit and depth supervision}
-ACT-Q uses different depths on different IID inputs, but its mean F1 advantage over fixed TA-HRM is only 0.0029. ACT-E's mean IID F1 is almost identical to ACT-Q's, despite using one cycle. The evidence supports early inference from the learned backbone more directly than it supports a general benefit of additional inference depth. In continual evaluation, the paired fixed-minus-ACT-E difference is 0.0066 with sample SD 0.0059; the fixed-minus-ACT-Q difference is 0.0055 with SD 0.0053. These are descriptive differences, not demonstrated significant losses or gains.
-
-The 51.7\% CL-profile latency reduction and 64.9\% FLOP reduction arise from a policy that always stops after one cycle. This is evidence for early inference from the trained multi-depth backbone. It does not determine whether training an otherwise matched one-cycle model would achieve the same quality. Such a control, together with fixed exits at each depth under matched decoder calibration, would separate training supervision from inference-time recurrence. ARC Prize's HRM analysis and TRM's simpler recursive design motivate component-level comparisons \cite{arc2025,trm2025}; their discrete-reasoning results do not quantify the contribution of these components on motion data.
-
-ACT also has a larger calibration search space: 19 halt thresholds multiply the 75 decoder combinations. Validation-only selection protects the held-out test from tuning, but it does not eliminate selection variability or make the policy search budgets equal. ACT-Q's continual latency varies substantially across seeds; averages should be accompanied by per-seed operating points rather than interpreted as a stable deployment guarantee.
+The matched-backbone result isolates inference depth better than the original system comparison: one cycle retains nearly all measured quality while reducing forward time, and neither learned nor confidence-based halting clearly improves F1. This is not a formal equivalence result. Training an otherwise matched single-cycle model would test whether multidepth supervision was needed. ACT also searches more operating points than a fixed policy, and its CL latency varies across seeds; a mean is not a deployment guarantee.
 
 \subsection{Stability under semantic partitioning}
 All four tasks share the same skeleton features and boundary output. TA-HRM FWT near 0.79 measures improvement on not-yet-trained partitions relative to the untrained model under the same final-stage validation-selected policy. Its magnitude depends on the low stage-0 baseline and shared task structure; it is not an isolated estimate of a continual-learning mechanism's transfer benefit. The shared feature and output spaces are compatible with limited interference, so small forgetting is not unexpected. The result is stability under this task construction, not general resistance to catastrophic forgetting. Positive BWT and a high final score must be interpreted jointly with the diagonal and stage-zero baselines. The Transformer's 0.0013 forgetting and 0.1083 BWT partly reflect improvement from a weaker early baseline; forgetting alone cannot identify the strongest model.
 
-Only one task order was evaluated, and no replay or elastic weight consolidation (EWC) baseline \cite{kirkpatrick2017} was included. Ambiguous captions are excluded by deterministic semantic rules, limiting the represented population. Final-stage decoder calibration uses information from all validation partitions and fixes a common retrospective measurement rule. Although test labels never influence that rule, the transfer metrics are conditional on it and should not be confused with performance of a strictly online adaptive calibration process. Different orders, task definitions, and independently selected stage policies would define new experiments.
+Strong cross-partition scores after early stages are consistent with substantial task similarity, but do not establish that positive BWT is primarily a data effect. The positional prior and annotation-defined cell further limit interpretation. We did not run joint training, last-task-only fine-tuning, alternative task orders, replay, or elastic weight consolidation (EWC) \cite{kirkpatrick2017}. These controls would distinguish the contribution of the curriculum, shared data structure, and mitigation. Final-stage validation calibration is retrospective and should not be interpreted as a strictly online policy.
 
 \subsection{Uncertainty, compute, and external validity}
-Three seeds provide limited evidence about training variability; they do not establish population-level statistical significance, reliability across datasets, or robustness to curricula. The IID and CL regimes also use different evaluation units and target masks. A higher CL Transformer score than its IID score is consequently not evidence that sequential training alone improves full-sequence IID generalization.
+Paired intervals quantify test-sequence variability only. A narrow interval excluding zero for these checkpoints does not resolve training variability; five or more seeds would give a better basis for that assessment. The IID and CL regimes also use different evaluation units and target masks. A higher CL Transformer score is not evidence that sequential training alone improves full-sequence IID generalization.
 
-Profiling covers batch four, 512 frames, and a single RTX~4090. Repeated measurements on one fixed batch characterize a controlled workload, not the distribution of adaptive inference costs across the dataset. Measured latency excludes host-side preprocessing, host--device transfer, data loading, boundary decoding, and serialization; feature construction inside the model is included. Profiler-estimated FLOPs cover supported operators rather than every operation and do not capture memory traffic, kernel-launch overhead, or parallelism. The measurements are architecture comparisons under a standardized workload, not batch-one real-time guarantees or end-to-end application benchmarks. Energy consumption and other hardware remain unmeasured.
+The original and early-exit profiles use fixed-size validation inputs; the Transformer window profile uses full-length validation batches. Compare times within a profiling protocol, not across workloads. Times are not batch-one or end-to-end guarantees. Estimated FLOPs do not model traffic, kernel launch, parallelism, or energy use.
 
-The study evaluates reconstructed CompMo skeletons, not the error propagation of a complete video-to-motion system, sensor-noise robustness, or caption generation. External motion datasets, alternative task orders, additional seeds, and replay or regularization references are needed to assess whether the observed stability extends beyond the current trajectory.
+The study evaluates CompMo skeletons, not a video-to-motion pipeline, sensor-noise robustness, or caption generation. The source overlap limits claims about generalization to entirely unseen source motions. A source-disjoint evaluation would be needed to measure its influence; the stitching proxy cannot rule out other shortcuts.
 
 \section{Conclusion}
-TA-HRM combines high boundary-detection quality with an early-exit operating point that is less costly than Fixed \tahrm{} under the evaluated CompMo protocol. ACT-E retains essentially the same IID F1@5 and reduces CL-profile batch latency by 51.7\% relative to Fixed \tahrm{}. Its final CL macro-F1@5 is 0.0066 lower than that of the separately trained three-cycle Fixed \tahrm{}. The sequential trajectory shows limited forgetting and positive measured backward transfer under the fixed evaluation policy. An exploratory analysis identifies a localized Transformer recall deficit near attention edges but does not account for the architecture gap as a whole. Together, these findings make pooled temporal context and intermediate supervision concrete targets for further investigation. Context-matched baselines and single-cycle training controls are required to determine their individual contributions.
+A fixed one-cycle exit offers the best measured latency and nearly preserves F1 relative to the tested deployable alternatives on the same multidepth-supervised backbone. Overlapping attention improves the implemented Transformer, especially near the original edges, but does not close the system-level gap. The center prior and shared source clips qualify how the CL and IID scores should be read. Context- and compute-matched baselines, single-cycle training controls, and source-disjoint evaluation would address questions these comparisons leave open.
 
 \section*{Code, data, and provenance}
 \begingroup\raggedright
-Code, configurations, tests, and curated numerical results are available at \url{https://github.com/andreashirnsperger108/ta-hrm-boundary-cl}. The publication-support snapshot is commit \texttt{d025e57092b87c685727abd7aee7a091716fd546}, dated October~3, 2026. This current documentation/analysis snapshot is distinct from the historical run revisions recorded in the immutable experiment locks. The post-hoc script is \texttt{scripts/analyze\_attention\_window\_edges.py}; its input hashes and aggregates are retained in \texttt{results/iid/window\_edge\_analysis/}. CompMo is available at \url{https://huggingface.co/datasets/Xusy2333/DEMO}; the providers' code and documentation are available at \url{https://github.com/41xu/DEMO}. Dataset access follows the providers' terms \cite{xu2025}. Raw data, checkpoints, and per-sequence predictions remain local and are not included in the public repository. Reconstructing aggregates from published summaries is therefore distinct from independently rerunning the original locked checkpoints. New training produces new artifacts and requires new locks.
+Original code, configurations and curated summaries are at \url{https://github.com/andreashirnsperger108/ta-hrm-boundary-cl}. CompMo is at \url{https://huggingface.co/datasets/Xusy2333/DEMO} under the providers' terms \cite{xu2025}. The author-side checkpoints and per-sequence predictions are not included in this source package and have not yet been deposited. See \cref{app:repro} for provenance and the separation between archived summaries and full reruns.
 
 The window-edge analysis is explicitly secondary and did not alter selection or calibration. OpenAI Codex assisted code development and manuscript drafting and editing. Responsibility for verifying the manuscript, code, references, and results remains with the human authors.
 
 \endgroup
+\appendix
+\section{Evaluation provenance and supplementary contrasts}
+\label{app:repro}
+The historical protocols record split, checkpoint, calibration, and source-code fingerprints before final testing. Original reproducibility support is recorded at commit \texttt{d025e57092b87c685727abd7aee7a091716fd546}, distinct from the historical training revisions stored in the experiment locks. Decoder calibration searches thresholds 0.20--0.90 in 0.05 steps and distances $\{5,10,15,20,30\}$. The original ACT search also varies the halt threshold from 0.05 to 0.95 in increments of 0.05. Historical CL policies use the final-stage validation partitions and are held unchanged across the test matrix. The supplementary exit and window policies have separate validation records fixed before their test runs. Source-overlap and original window-edge analyses are post hoc and did not alter checkpoint selection.
+
+The original profiles use 50 warm-ups and 200 synchronized passes; the matched-backbone exit profiles use 30 warm-ups and 200 passes. The window diagnostic uses 16 validation batches of four full-length inputs, two warm-up and eight measured rounds, rotating variant order within each round. The paired sequence analyses use 20,000 draws and random seed 20261207. Model training seeds are 42, 123, and 456. A reproducibility deposit should preserve checkpoint and decoder-policy hashes, per-sequence predictions, source revision, and artifact schema so that score reconstruction can be distinguished from fresh training; it should not redistribute CompMo motion arrays.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Paired F1@5 differences relative to a fixed one-cycle exit on the same backbone. Entries give the mean difference and marginal paired 95\% interval; the oracle is reoptimized within each resample.}
+\label{tab:exitci}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Policy minus Fixed 1 & IID & Final CL\\
+\midrule
+Fixed 2 & $-0.00187$ [$-0.00250$, $-0.00125$] & $+0.00137$ [$-0.00013$, $+0.00286$]\\
+Fixed 3 & $-0.00272$ [$-0.00341$, $-0.00203$] & $+0.00112$ [$-0.00052$, $+0.00273$]\\
+\actq & $+0.00015$ [$-0.00023$, $+0.00053$] & $+0.00106$ [$-0.00016$, $+0.00228$]\\
+\acte & $0$ [$0$, $0$] & $0$ [$0$, $0$]\\
+Confidence & $+0.00002$ [$-0.00008$, $+0.00012$] & $+0.00105$ [$-0.00058$, $+0.00266$]\\
+Oracle & $+0.00632$ [$+0.00591$, $+0.00674$] & $+0.00928$ [$+0.00803$, $+0.01063$]\\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
 \begingroup\raggedright
 \input{references.tex}
 \endgroup
