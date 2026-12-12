@@ -597,7 +597,8 @@ def paper_iid_signed_offsets(source: Path, target: Path) -> None:
     pdfmetrics.registerFont(TTFont("PlotSans", str(vera)))
     c = canvas.Canvas(str(target), pagesize=(436, 200), invariant=1, initialFontName="PlotSans")
     c.setTitle("Signed offsets of matched IID boundaries")
-    palette = ("#245785", "#A33A29", "#378052", "#222222")
+    # Match the policy colors in the paper's quality--latency figure (Figure 4).
+    palette = ("#27628F", "#6B4C9A", "#2B8652", "#B85142")
     left, bottom, width, height = 50, 38, 364, 111
 
     def xy(offset, share):
@@ -624,7 +625,7 @@ def paper_iid_signed_offsets(source: Path, target: Path) -> None:
         shade = colors.HexColor(color)
         c.setStrokeColor(shade)
         c.setFillColor(shade)
-        c.setLineWidth(1.05)
+        c.setLineWidth(1.55)
         c.setDash(([], [4, 2], [1, 2], [6, 2, 1, 2])[i])
         values = counts[name]
         total = sum(values.values())
