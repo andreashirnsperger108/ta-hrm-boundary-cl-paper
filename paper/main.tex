@@ -174,6 +174,14 @@ where $P_k$ and $R_k$ are event precision and recall at tolerance $k$. The prima
 
 \subsection{Model families}
 \Cref{fig:architecture} summarizes the shared input and output pipeline and the model-specific context paths.
+
+\begin{figure}[tp]
+\centering
+\includegraphics[width=0.73\textwidth]{figures/architecture.pdf}
+\caption{Shared input and boundary interface, with different context organization. Both local paths use 256-frame windows. Only TA-HRM has unrestricted attention on pooled slow states, with two low-level updates per high-level cycle. ACT-Q selects one to three cycles; ACT-E uses one cycle in the evaluated runs.}
+\label{fig:architecture}
+\end{figure}
+
 \paragraph{Fixed \tahrm.}
 The core maintains fast frame-level states $\ell$ and slow states $h$, both of width 192. Let $P$ be masked stride-16 mean pooling, $U$ repeat upsampling, and $\bar b=P(b)$. Write $h^{\uparrow(c-1)}=U(h^{(c-1)})$. For cycle $c\in\{1,2,3\}$ and low-update index $r\in\{0,1\}$, the gate is recomputed from the current low state before each low update:
 \begin{align}
@@ -224,13 +232,6 @@ The controlled non-hierarchical baseline replaces the recurrent core with three 
 \operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_h}}+A_w\right)V,
 \end{equation}
 where $(A_w)_{ij}=0$ within the same valid local window and $-\infty$ otherwise. The model uses six heads, feed-forward width 768, dropout 0.1, and 2,341,441 parameters. Input features, stem dimension, boundary loss, decoder search, and nominal epoch budget are shared with the recurrent models. Local windows are shared with TA-HRM's fast path, but the Transformer has no separate global slow path. The shared stem and transition transformations permit limited cross-window communication. The frozen window-layout diagnostic changes attention partitions at inference only; neither a global-path Transformer nor independent Transformer tuning was evaluated. Equal epoch budgets do not imply equal training compute.
-
-\begin{figure}[tp]
-\centering
-\includegraphics[width=0.73\textwidth]{figures/architecture.pdf}
-\caption{Shared input and boundary interface, with different context organization. Both local paths use 256-frame windows. Only TA-HRM has unrestricted attention on pooled slow states, with two low-level updates per high-level cycle. ACT-Q selects one to three cycles; ACT-E uses one cycle in the evaluated runs.}
-\label{fig:architecture}
-\end{figure}
 
 \begin{table}[t]
 \centering
@@ -351,12 +352,13 @@ $^{\dagger}$ FWT is baseline- and task-dependent and is reported descriptively, 
 
 At the final stage, Posture \& Balance is consistently the hardest task, with F1 values of 0.9282, 0.9206, 0.9185, and 0.8994 for fixed \tahrm, \actq, \acte, and Transformer. Object Interaction is the strongest (0.9709, 0.9686, 0.9678, and 0.9373). Equal task weighting prevents the larger Locomotion and Sports test sets from dominating the aggregate.
 
-\begin{figure}[!htbp]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=0.90\textwidth]{figures/cl_matrices.pdf}
 \caption{Complete continual F1@5 matrices, averaged over three seeds. Rows are the untrained state (0) and post-task stages (1--4); columns are held-out semantic tasks. Shared final-stage validation policies are fixed across all cells. Read these matrices together with the metrics in Table~\ref{tab:cl}.}
 \label{fig:cl}
 \end{figure}
+\FloatBarrier
 
 \subsection{Quality--efficiency trade-off}
 \Cref{tab:compute,fig:tradeoff} reveal distinct quality--cost operating points. The Transformer has the lowest batch latency (3.43--3.49~ms) and lower boundary quality. Fixed \tahrm{} has the largest observed continual-quality mean at deterministic depth. ACT-E reduces CL-profile latency from 11.453 to 5.530~ms and FLOPs from 23.469 to 8.233~GFLOPs: relative savings of 51.7\% and 64.9\%, respectively. Its mean final CL F1 is lower by 0.0066. ACT-Q occupies an intermediate IID operating point but has substantial cross-seed variability in CL profiling. Throughput is averaged per seed rather than obtained by inverting mean latency.
@@ -367,7 +369,6 @@ At the final stage, Posture \& Balance is consistently the hardest task, with F1
 \label{tab:compute}
 \small
 \setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.25}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
 \toprule
 Regime & Policy & Latency (ms) & Sequences/s & GFLOPs & Peak MiB & Cycles \\
@@ -392,6 +393,7 @@ CL & Transformer & 3.427$\pm$0.076 & 1167.7$\pm$26.2 & 10.288 & 56.8 & -- \\
 \label{fig:tradeoff}
 \end{figure}
 
+\FloatBarrier
 \subsection{Early exit on the same backbone}
 We hold the ACT backbone fixed within each seed and regime. Each fixed depth has its own decoder selected on validation. The confidence baseline stops when the maximum valid boundary probability reaches a validation-selected cutoff, or at cycle three. The oracle uses references to pick one of the three fixed outputs for each input so as to maximize pooled micro-F1 (within each CL task before macro-averaging). It is a ceiling for these decoded outputs only, not a deployable policy. The latency runs execute the actual selected depths, rather than computing all three cycles and discarding later outputs.
 
@@ -416,7 +418,7 @@ Oracle & 0.96319 & -- & 0.95629 & --\\
 \end{tabular}
 \end{table}
 
-One cycle was the fastest measured option and matched \acte{} in both regimes. Relative to one cycle, \actq{} gained 0.00015 on IID and 0.00106 on CL; the confidence rule gained 0.00002 and 0.00105. All four paired intervals include zero (\cref{tab:exitci}). The oracle gains of 0.00632 and 0.00928 show some room for better depth selection, but neither tested adaptive rule demonstrates a clear gain. This is evidence for inexpensive early inference from a multidepth-supervised backbone, not evidence that a learned input-dependent controller is necessary or that one-cycle training would suffice.
+As shown in \cref{tab:frozenexit}, one cycle was the fastest measured option and matched \acte{} in both regimes. Relative to one cycle, \actq{} gained 0.00015 on IID and 0.00106 on CL; the confidence rule gained 0.00002 and 0.00105. All four paired intervals include zero (\cref{tab:exitci}). The oracle gains of 0.00632 and 0.00928 show some room for better depth selection, but neither tested adaptive rule demonstrates a clear gain. This is evidence for inexpensive early inference from a multidepth-supervised backbone, not evidence that a learned input-dependent controller is necessary or that one-cycle training would suffice.
 
 \subsection{Exploratory analysis of attention-window edges}
 After the locked primary evaluation, we analyzed saved IID predictions without changing checkpoints, decoder calibration, or training. This secondary analysis was not a pre-specified confirmatory test. For a zero-based transition index $b$ between frames $b$ and $b+1$, distance to a 256-frame window edge is
@@ -469,7 +471,7 @@ Overlapping & 0.81620 & 0.70537 & 4.99\\
 \end{tabular}
 \end{table}
 
-Overlap improved F1@5 by 0.00656 (paired 95\% CI [0.00516, 0.00797]) and recall at the original edges by 3.84 percentage points ([2.64, 5.05]). Recall also improved away from the edges (above 20 frames: +1.58 points [1.41, 1.75]). With variant-specific validation calibration, the improvements persisted: +0.00800 F1@5 ([0.00663, 0.00941]) and +1.97 points at the edges ([0.79, 3.15]). Shifting increased recall at old edges with a fixed decoder but reduced overall F1; its edge gain disappeared after recalibration. Alternating reduced overall F1 under both decoders. Overlap raised forward time by about 31\%; the comparison is not compute-matched.
+As shown in \cref{tab:windowtest}, overlap improved F1@5 by 0.00656 (paired 95\% CI [0.00516, 0.00797]) and recall at the original edges by 3.84 percentage points ([2.64, 5.05]). Recall also improved away from the edges (above 20 frames: +1.58 points [1.41, 1.75]). With variant-specific validation calibration, the improvements persisted: +0.00800 F1@5 ([0.00663, 0.00941]) and +1.97 points at the edges ([0.79, 3.15]). Shifting increased recall at old edges with a fixed decoder but reduced overall F1; its edge gain disappeared after recalibration. Alternating reduced overall F1 under both decoders. Overlap raised forward time by about 31\%; the comparison is not compute-matched.
 
 \subsection{CompMo validity checks}
 CompMo's released train, validation, and test splits are disjoint at the level of complete sequences. However, source clips can be reused in different CompMo sequences: the timeline metadata show overlapping source-clip IDs between each pair of splits. We used the released sequences without reassembling clips. Grouping mirror variants, released train and test share 2,477 identifiable source IDs. In our evaluation, 5,033 of 6,000 IID test sequences and 4,889 of 5,786 CL test windows belong to sequences with an identifiable source also used in training. The effect on scores was not measured.
