@@ -127,7 +127,7 @@ Our contributions are:
 \begin{enumerate}
   \item A fast--slow motion-boundary architecture with pooled global attention and a frozen-backbone comparison of fixed, learned, confidence-based, and reference-informed exits.
   \item Separate full-sequence IID and shared-output domain-incremental evaluations, with a geometry-only center prior and an audit of dataset provenance and localization.
-  \item A frozen Transformer window-layout ablation and paired test-sequence uncertainty estimates that distinguish evaluation noise from variability across training runs.
+  \item A Transformer window-layout ablation without retraining and paired test-sequence uncertainty estimates that distinguish evaluation noise from variability across training runs.
 \end{enumerate}
 This is an empirical system comparison rather than a component ablation. All models predict boundaries, not action labels or captions, and receive no task identity. The sequential experiment measures behavior without a dedicated forgetting-mitigation mechanism. The resulting claims concern the specified dataset, task construction, and inference workload.
 
@@ -151,7 +151,7 @@ Architecture can change the stability--plasticity trade-off in continual learnin
 
 \section{Method}
 \subsection{Input representation and boundary targets}
-CompMo provides 22-joint 3D skeleton sequences at 20~fps. Training uses windows of at most 512 frames with padding masks; the inference profile fixes the length at 512. IID evaluation uses held-out sequences, whereas the CL protocol uses boundary-centered instances. Let $p_{t,j}\in\mathbb{R}^{3}$ denote joint $j$ at frame $t$, with root index $j_0$. Root-relative positions and masked temporal differences give
+CompMo provides 22-joint 3D skeleton sequences at 20~fps. IID training and all CL splits use up to 512 frames with masked padding. CL windows target a designated boundary. IID validation and testing use full sequences. Let $p_{t,j}\in\mathbb{R}^{3}$ denote joint $j$ at frame $t$, with root index $j_0$. Root-relative positions and masked temporal differences give
 \begin{align}
 \tilde p_{t,j}&=p_{t,j}-(1-\delta_{j j_0})p_{t,j_0},\nonumber\\
 v_t&=\Delta\tilde P_t,\qquad a_t=\Delta v_t,\nonumber\\
@@ -242,7 +242,7 @@ where $(A_w)_{ij}=0$ within the same valid local window and $-\infty$ otherwise.
 \toprule
 Item & Configuration \\
 \midrule
-Input & 20 fps; 22 joints $\times$ 3; 512-frame training/profile windows \\
+Input & 20 fps; 22 joints $\times$ 3; training crops of up to 512 frames \\
 Features & root-relative position, velocity, acceleration \\
 Shared width & $d=192$; 6 attention heads; FFN 768 \\
 Fixed \tahrm & 3 high cycles; 2 low steps; stride 16 \\
@@ -451,13 +451,13 @@ The Transformer shows lower recall near edges, whereas fixed TA-HRM does not sho
 \label{fig:edge}
 \end{figure}
 
-\subsection{Frozen Transformer window-layout diagnostic}
+\subsection{Transformer window-layout comparison without retraining}
 On the three original IID checkpoints, we compare the original 256-frame grid, a shift of 128 frames in all three attention blocks, an alternating $0/128/0$ grid, and within-block overlap (256-frame windows at stride 128). Overlap averages valid attention outputs for each frame before the residual and feed-forward sublayer. There is no wraparound or change to weights, input positions, or model training. The original grid exactly reproduces the retained test predictions. The primary comparison holds each seed's original decoder fixed; a sensitivity analysis recalibrates each variant on validation only. All variants use the same reference bins, measured from the nearest \emph{internal} edge of the original grid.
 
 \begin{table}[!htbp]
 \centering
 \small
-\caption{Frozen Transformer with the original decoder. Edge recall is recall@5 for the 999 references within five frames of an original internal edge. Batch times are means of the seed medians on the same full-length validation batches of four.}
+\caption{Transformer window-layout comparison with fixed model weights and the original decoder. Edge recall is recall@5 for the 999 references within five frames of an original internal edge. Batch times are means of the seed medians on the same full-length validation batches of four.}
 \label{tab:windowtest}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
