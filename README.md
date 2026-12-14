@@ -1,18 +1,49 @@
-# TA-HRM Boundary Detection and Continual Learning
+# Motion Boundary Detection with Pooled Global Context: Early Exit and Continual Learning on CompMo
 
-Research code for **TA-HRM — Temporally Aware Hierarchical Reasoning Model for Motion Boundary Detection**. The repository supports reproducible IID boundary detection and task-incremental learning on CompMo.
+**Andreas Hirnsperger and Bertram Taetz** · [Manuscript](paper/main.tex) · [Figures](paper/figures/) · [Analysis protocols](paper/analysis/)
+
+This repository contains the paper and research code for TA-HRM (Temporally Aware Hierarchical Reasoning Model).
+We study where one action ends and another begins in 3D motion sequences, how early the model can stop processing an input, and how performance changes as it learns four motion domains in sequence.
+
+Hugging Face: [Model checkpoints](https://huggingface.co/andreashirnsperger108/ta-hrm-compmo-checkpoints) · [Per-sequence predictions](https://huggingface.co/datasets/andreashirnsperger108/ta-hrm-compmo-predictions)
+
+## Main results
+
+F1@5 counts a predicted boundary as correct if it matches a reference within five frames, with one-to-one matching.
+Values are test means ± sample standard deviations across seeds 42, 123, and 456.
+
+| Model or policy | IID F1@5 | Final CL macro-F1@5 |
+|---|---:|---:|
+| Fixed TA-HRM (three cycles) | 0.9541 ± 0.0029 | 0.9536 ± 0.0060 |
+| TA-HRM-ACT, quality (ACT-Q) | 0.9570 ± 0.0019 | 0.9481 ± 0.0056 |
+| TA-HRM-ACT, compute-efficient (ACT-E) | 0.9569 ± 0.0017 | 0.9470 ± 0.0048 |
+| Local Transformer | 0.8096 ± 0.0085 | 0.9209 ± 0.0200 |
+
+Compare rows **within** a column. IID evaluates all boundaries in full sequences. Domain-incremental continual learning (CL) evaluates designated boundaries in cropped windows and weights the four domains equally after the last training stage.
+
+## Paper analyses
+
+- **[Early exit](paper/analysis/early_exit.md):** On the same frozen ACT backbone, we calibrated a separate decoder for each fixed depth (one, two, or three cycles) and compared these exits with ACT-Q, ACT-E, a confidence rule, and a reference-based oracle. One cycle was fastest (4.60 ms per batch of four in both regimes) and nearly matched the best deployable policy: 0.95688 vs. 0.95703 IID and 0.94700 vs. 0.94837 final CL. ACT-E always stopped after one cycle. The oracle reached 0.96319 and 0.95629, respectively, but requires ground truth.
+- **[Transformer windows](paper/analysis/transformer_window_test.md):** With frozen weights and the original decoder, we compared aligned 256-frame windows, a 128-frame shift, alternating shifts (0/128/0), and overlapping windows (stride 128). Overlap raised IID F1@5 from 0.8096 to 0.8162 at about 31% higher forward latency. This comparison tests window placement, not the effect of recurrence in isolation.
+- **[CL center prior](paper/analysis/cl_center_prior.md):** Predicting the midpoint of each unpadded window without motion features yielded 0.4000 macro-F1@5. This quantifies the positional information supplied by window construction.
+- **[Paired bootstrap](paper/analysis/bootstrap_all_predictions.md) and [early-exit contrasts](paper/analysis/bootstrap_early_exit.md):** We report 95% percentile intervals from 20,000 paired sequence resamples. Each draw uses the same sequences across policies and seeds. CL resamples within each task, keeping windows from a sequence together. The intervals reflect test-set sampling uncertainty for the fitted models, not variability from retraining.
+- **[CompMo validity audit](paper/analysis/compmo_validity.md):** We checked source-clip reuse, possible stitching cues, reference spacing, and signed localization errors.
 
 ## Models
 
 - **TA-HRM** (`ta_hrm`): a fixed-depth hierarchical motion reasoner with three high cycles, two low steps per high cycle, one-step gradients, and Wang-style sequential deep supervision.
-- **TA-HRM-ACT** (`ta_hrm_act`): TA-HRM plus a Q-head for adaptive high-cycle selection. Training is explicitly two-stage: train TA-HRM first, then freeze it and train only the Q-head.
+- **TA-HRM-ACT** (`ta_hrm_act`): a halt–continue head selects between one and three cycles. We train the backbone first, then freeze it and train the head. In IID, ACT reuses the seed-matched Fixed TA-HRM backbone; in CL, it follows its own training trajectory.
 - **Transformer** (`transition_transformer`): a non-hierarchical baseline using the same motion features, temporal encoder, boundary head, loss, and data protocol.
 
 All models predict one boundary logit for every valid transition between consecutive motion frames. Root-relative joint positions, velocities, and accelerations are enabled in all reference configurations.
 
+The code sometimes calls the halt–continue head the **Q-head** (`q_head`).
+
 ## Repository layout
 
 ```text
+paper/         Manuscript, references, and figures
+paper/analysis/  Protocols for the supplementary experiments and audits
 configs/       IID, continual-learning, and locked evaluation protocols
 scripts/       Data preparation, training, evaluation, profiling, and figures
 src/ta_hrm/    Models and experiment implementation
@@ -29,8 +60,21 @@ tests/         Automated tests
 | Evaluate locked tests | `evaluate_locked_test.py`, `evaluate_continual_test_locked.py` |
 | Profile compute | `profile_compute.py`, `profile_continual_compute_locked.py` |
 | Produce results and figures | `build_publication_results.py`, `generate_thesis_figures.py` |
+| Compare early exits | `run_early_exit.py`, `summarize_early_exit.py` |
+| Test Transformer windows | `run_transformer_window_test.py` |
+| Evaluate the CL center prior | `evaluate_cl_center_prior.py` |
+| Estimate paired intervals | `bootstrap_all_predictions.py`, `bootstrap_early_exit.py` |
+| Audit CompMo | `audit_compmo_validity.py` |
 
-## Thesis figures
+## Figures
+
+To rebuild the paper's [signed-offset figure](paper/figures/iid_signed_offsets.pdf), first run the [validity audit](paper/analysis/compmo_validity.md) with the locked evaluation artifacts and CompMo. Then render the resulting `outputs/paper/compmo_validity/offset_histogram.csv`:
+
+```bash
+python scripts/generate_thesis_figures.py --paper-offset-only --output-dir outputs/paper/figures_rebuilt
+```
+
+### Thesis figures
 
 All 16 figures used in the thesis, plus two supplementary diagnostic charts, are
 generated by a single deterministic Matplotlib script. Empirical charts read
@@ -58,7 +102,7 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev,figures]"
 ```
 
-The `figures` extra installs pandas and Matplotlib for
+The `figures` extra installs pandas, Matplotlib, and ReportLab for
 `scripts/generate_thesis_figures.py`; the training code does not require them.
 
 ## Data preparation
@@ -67,6 +111,8 @@ The `figures` extra installs pandas and Matplotlib for
 python scripts/prepare_compmo.py --output-dir data_raw/compmo
 ```
 
+[CompMo](https://huggingface.co/datasets/Xusy2333/DEMO) provides disjoint train, validation, and test sequences. Individual source clips may recur across splits. See the [paper](paper/main.tex) for a detailed analysis.
+
 CompMo validation IDs are read from `val.txt` but their motion files reside in the extracted `train/` directory. The held-out test split is not used for model selection or calibration.
 
 ## IID experiments
@@ -74,7 +120,7 @@ CompMo validation IDs are read from `val.txt` but their motion files reside in t
 The historical `configs/iid/*.yaml` files specify 5,000 training and 625
 validation sequences and remain unchanged because the locked CL protocol
 references their hashes. They are **not** the configurations of the reported
-IID thesis runs. Reproduction recipes for the latter are under
+IID runs reported in the paper. Reproduction recipes for the latter are under
 `configs/iid/thesis_main/` and specify 20,000 training and 2,500 validation
 sequences. These recipes were reconstructed after the runs from their saved
 effective configurations; they are not presented as files committed before
@@ -121,7 +167,7 @@ decoder. Metadata capture is performed inside the Python training entry points a
 is therefore independent of the surrounding shell command. Run at least three
 predefined seeds for reported results; do not tune on the test split.
 
-For TA-HRM-ACT, jointly sweep the halting policy and decoder after Q-head training:
+For TA-HRM-ACT, jointly sweep the halting policy and decoder after training the halt–continue head:
 
 ```bash
 python scripts/calibrate.py \
@@ -152,12 +198,13 @@ The same launcher can run the Transformer with
 `configs/iid/thesis_main/transformer.yaml` and seeds `42 123 456`. For ACT,
 use `configs/iid/thesis_main/ta_hrm_act.yaml`, seeds `42 123 456`, and
 `--init-checkpoints` followed by the three **seed-matched** Fixed TA-HRM
-`best.pt` paths in that order. The ACT Q-head must not be initialized from
-another seed's backbone. The published checkpoint and calibration hashes remain
+`best.pt` paths in that order. The published checkpoint and calibration hashes remain
 in `configs/evaluation/iid_test_locked.yaml`; rerunning training creates new
 artifacts and does not replace those historical locks.
 
-## Task-incremental experiments
+## Domain-incremental continual learning
+
+All domains share one boundary output. The training runner knows the task order, but the model receives no task ID and does not switch heads. Historical filenames and configuration keys retain the `task_il` label.
 
 Create the four sequence-disjoint semantic boundary tasks for the locked main
 protocol. The manifest seed controls task allocation and remains fixed at 42;
@@ -172,7 +219,7 @@ python scripts/prepare_continual_tasks.py \
   --seed 42
 ```
 
-Run naive Task-IL from random initialization:
+Train sequentially from random initialization:
 
 ```bash
 python scripts/train_continual.py \
@@ -262,7 +309,7 @@ therefore the 36 after-task checkpoints and all 12 model-policy trajectories
 remain exactly those selected before test access.
 
 The final test uses every held-out sequence that can be assigned unambiguously
-to one semantic task by the locked taxonomy. Source sequences remain disjoint
+to one semantic task by the locked taxonomy. Complete CompMo sequences remain disjoint
 across tasks, ambiguous captions are excluded, and the four task metrics are
 combined by equal macro averaging. No per-task test sample count is selected or
 tuned. The deterministic test-task manifest is created only after the explicit
@@ -437,15 +484,14 @@ previous `--output-dir` to continue an interrupted run.
 The compact, versioned thesis/paper snapshot is stored in [`results/`](results/).
 It contains the final IID and CL validation, test, and controlled-compute
 aggregates, an analysis-ready cross-regime CSV, source provenance, and SHA-256
-integrity manifests. Raw predictions, checkpoints, and large logs remain local
-under ignored `outputs/` paths; the CompMo dataset remains under ignored
-`data_raw/`. These files are not versioned or bundled with this repository.
-The committed aggregates and hashes permit inspection of the reported summary
-values. Rerunning a locked evaluator requires the original local checkpoints
-and dataset; reproducing the exploratory window-edge analysis additionally
-requires the saved IID predictions. New training runs produce new checkpoint
-hashes and therefore require a new evaluation lock. The repository alone does
-not reproduce the exact historical checkpoint bytes.
+integrity manifests. The [manuscript](paper/main.tex) reports the supplementary analyses alongside these original results.
+
+### Using the Hugging Face artifacts
+
+- [Checkpoints](https://huggingface.co/andreashirnsperger108/ta-hrm-compmo-checkpoints): 9 IID checkpoints and 36 CL checkpoints (stages 1–4), with configurations, calibration records, and protocol locks. Use `checkpoint_index.json` to locate a model, seed, and stage. CL stage 0 uses seeded initialization.
+- [Predictions](https://huggingface.co/datasets/andreashirnsperger108/ta-hrm-compmo-predictions): 345 decoded JSONL files covering IID, CL, early exits, and Transformer windows. Use `index.json` to identify the experiment. The export omits reference targets, literal sequence IDs, and motion arrays. Follow the dataset card to run `restore_predictions.py` with a separate copy of CompMo before scoring.
+
+The Git repository does not bundle these artifacts, training logs, or CompMo. Local workflows expect experiment files under `outputs/` and CompMo under `data_raw/compmo/`. Restoring predictions for analysis does not require retraining. Rerunning locked inference requires the original checkpoints, calibration records, manifests, and dataset in the expected locations. Fresh training produces new checkpoint hashes and requires a new evaluation lock.
 
 Rebuild the snapshot from the frozen local outputs with:
 
@@ -476,4 +522,8 @@ modified locked inputs then cause a failure. The audits do not run model inferen
 
 ## License
 
-This project is released under the MIT License. CompMo and cited model implementations remain subject to their respective licenses and terms.
+- Repository code: [MIT](LICENSE).
+- Model checkpoints: MIT.
+- Per-sequence predictions: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+CompMo and third-party implementations remain subject to their respective terms.
