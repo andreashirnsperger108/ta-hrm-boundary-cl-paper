@@ -101,7 +101,7 @@ Wiener Neustadt, Austria
 \par}
 \vspace{8pt}
 {\normalsize
-\texttt{andreas.hirnsperger@fhwn.ac.at}\\[2pt]
+\href{mailto:andreas.hirnsperger@hwn.ac.at}{\texttt{andreas.hirnsperger@hwn.ac.at}}\\[2pt]
 \texttt{bertram.taetz@iu.org}
 \par}
 \end{center}
@@ -501,7 +501,7 @@ One cycle offered the best measured latency and nearly preserved F1 on the same 
 \subsection{Stability under semantic partitioning}
 All four tasks share the same skeleton features and boundary output. TA-HRM FWT near 0.79 measures improvement on not-yet-trained partitions relative to the untrained model under the same final-stage validation-selected policy. Its magnitude depends on the low stage-0 baseline and shared task structure; it is not an isolated estimate of a continual-learning mechanism's transfer benefit. The shared feature and output spaces are compatible with limited interference, so small forgetting is not unexpected. The result is stability under this task construction, not general resistance to catastrophic forgetting. Positive BWT and a high final score must be interpreted jointly with the diagonal and stage-zero baselines. The Transformer's 0.0013 forgetting and 0.1083 BWT partly reflect improvement from a weaker early baseline; forgetting alone cannot identify the strongest model.
 
-The midpoint baseline quantifies the positional cue available without motion or the decoder's annotation-defined cell. Forgetting and BWT describe the shared-output trajectory under a fixed task order and retrospective validation calibration. Joint training, last-task-only fine-tuning, other task orders, and mitigation such as replay or EWC \cite{kirkpatrick2017} would help distinguish the roles of the curriculum and shared data structure.
+The midpoint baseline quantifies the positional cue available without motion or the decoder's annotation-defined cell. Forgetting and BWT describe the shared-output trajectory under a fixed task order and retrospective validation calibration. Joint training, last-task-only fine-tuning, other task orders, and mitigation such as replay or EWC \cite{kirkpatrick2017} would help distinguish the roles of task order and shared data structure.
 
 \subsection{Uncertainty, compute, and external validity}
 Paired intervals quantify test-sequence variability only. A narrow interval excluding zero for these checkpoints does not resolve training variability; five or more seeds would give a better basis for that assessment. The IID and CL regimes also use different evaluation units and target masks. A higher CL Transformer score is not evidence that sequential training alone improves full-sequence IID generalization.
@@ -515,11 +515,17 @@ A fixed one-cycle exit offers the best measured latency and nearly preserves F1 
 
 \section*{Code, data, and provenance}
 \begingroup\raggedright
-The preprint repository is \url{https://github.com/andreashirnsperger108/ta-hrm-boundary-cl-paper}. CompMo is at \url{https://huggingface.co/datasets/Xusy2333/DEMO} under the providers' terms \cite{xu2025}. Hugging Face hosts the \href{https://huggingface.co/andreashirnsperger108/ta-hrm-compmo-checkpoints}{\underline{model checkpoints}} and \href{https://huggingface.co/datasets/andreashirnsperger108/ta-hrm-compmo-predictions}{\underline{per-sequence predictions}}. See \cref{app:repro} for run and archive provenance.
+The \href{https://github.com/andreashirnsperger108/ta-hrm-boundary-cl-paper}{\underline{TA-HRM}} repository is on GitHub. \href{https://huggingface.co/datasets/Xusy2333/DEMO}{\underline{CompMo}} is available under the providers' terms \cite{xu2025}. Hugging Face hosts the \href{https://huggingface.co/andreashirnsperger108/ta-hrm-compmo-checkpoints}{\underline{model checkpoints}} and \href{https://huggingface.co/datasets/andreashirnsperger108/ta-hrm-compmo-predictions}{\underline{per-sequence predictions}}. See \cref{app:repro} for run and archive provenance.
 
 The window-edge analysis is explicitly secondary and did not alter selection or calibration. OpenAI Codex assisted code development and manuscript drafting and editing. Responsibility for verifying the manuscript, code, references, and results remains with the human authors.
 
 \endgroup
+\FloatBarrier
+\begingroup\raggedright
+\input{references.tex}
+\endgroup
+
+\clearpage
 \appendix
 \section{Evaluation provenance and supplementary contrasts}
 \label{app:repro}
@@ -546,7 +552,4 @@ Oracle & $+0.00632$ [$+0.00591$, $+0.00674$] & $+0.00928$ [$+0.00803$, $+0.01063
 \end{tabular}
 \end{table}
 \FloatBarrier
-\begingroup\raggedright
-\input{references.tex}
-\endgroup
 \end{document}
